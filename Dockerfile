@@ -1,6 +1,5 @@
-# Both FROM lines must pin the same digest; Dependabot cannot update an ARG-defined base image.
-# TODO(maintainer): append @sha256:<digest> to both tags (docker buildx imagetools inspect oven/bun:1.4-alpine).
-FROM oven/bun:1.4-alpine AS builder
+# Both FROM lines pin the same digest; Dependabot cannot update an ARG-defined base image.
+FROM oven/bun:1.4-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS builder
 WORKDIR /app
 
 COPY package.json bun.lock ./
@@ -11,7 +10,7 @@ COPY scripts/generate-tool-list.ts ./scripts/
 COPY src/ ./src/
 RUN bun run build
 
-FROM oven/bun:1.4-alpine
+FROM oven/bun:1.4-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
 ARG IMAGE_VERSION=dev
 
 # io.modelcontextprotocol.server.name MUST match server.json `name` for MCP Registry verification.

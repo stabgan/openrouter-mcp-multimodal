@@ -58,7 +58,8 @@ if (!pyInitMatch) {
   );
 }
 
-const changelogMatch = changelog.match(/^## \[([^\]]+)\]/m);
+// Unreleased notes may sit above the latest version heading.
+const changelogMatch = changelog.match(/^## \[(?!Unreleased\])([^\]]+)\]/m);
 if (!changelogMatch) {
   errors.push('CHANGELOG.md: could not parse top release section');
 } else if (changelogMatch[1] !== pkgVersion) {

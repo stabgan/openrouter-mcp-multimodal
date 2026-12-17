@@ -46,6 +46,12 @@ jobs:
       - name: Build
         run: bun run build
 
+      - name: Official MCP client compatibility
+        run: bun run test:compat
+
+      - name: Benchmark guard
+        run: bun run bench
+
   test:
     runs-on: ubuntu-latest
     strategy:

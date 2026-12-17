@@ -1,0 +1,40 @@
+name: Live smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_spend:
+        description: 'Run one live smoke: free model only, max $0.02 session budget and 32 output tokens'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-smoke
+  cancel-in-progress: false
+
+jobs:
+  live:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_spend == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build
+        run: bun run build
+
+      - name: Live smoke (strict spend caps)
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_SMOKE_BUDGET_USD: '0.02'
+        run: bun scripts/live-smoke.mjs

@@ -1,81 +1,95 @@
+# Changelog
+
+All notable changes to `@stabgan/openrouter-mcp-multimodal` are recorded here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Official MCP client compatibility suite: real SDK initialize/tools-list, tool call, progress notifications, cancellation propagation, plus malformed JSON-RPC frames and chunked framing fuzz in CI.
+- Seeded property tests for path-sandbox containment, IPv4/IPv6 SSRF address parsing (decimal, octal, hex, compressed and embedded forms), media sniffers and data-URL parsing.
+- Supply-chain hardening: npm provenance, PyPI PEP 740 attestations, Docker provenance/SBOM attestations and keyless cosign signatures, build-provenance attestations, and a CycloneDX SBOM attached to the GitHub Release.
+- Optional manual live-smoke workflow using `OPENROUTER_API_KEY` with a free model, $0.02 session budget and 32-token cap.
+- Benchmark guard for median startup, entry/total bundle size and build time.
+
+### Fixed
+
+- Secret-named path segments are now rejected at any depth inside a sandbox root, not only as the final basename.
+
 ## [6.1.0] — 2026-12-17
 
 The lean, fast release: a smaller codebase, a 2.8x faster server handshake, and stronger agent steering across all tools.
 
 ### Highlights
 
-* **~17 ms median startup** (initialize + `tools/list`), down from ~47 ms — a split Bun bundle loads tool specs and runtime code lazily on the first tool call.
-* **Lean repository** — 75 tracked files instead of 266: dead scripts, generated metrics, stale plans and duplicated helper modules removed; source consolidated into 24 focused files.
-* **Better agent tool selection** — server-level routing instructions returned from `initialize`, plus sharper per-tool descriptions with defaults, alternatives and size guidance.
-* **Modern OpenRouter surface** — `get_generation`, web-search server tool options, catalog expiration warnings and `/key` status in `health_check`.
-* **No MCP SDK runtime dependency** — a minimal lazy-loaded stdio JSON-RPC transport with protocol cancellation and progress notifications.
+- **~17 ms median startup** (initialize + `tools/list`), down from ~47 ms — a split Bun bundle loads tool specs and runtime code lazily on the first tool call.
+- **Lean repository** — 75 tracked files instead of 266: dead scripts, generated metrics, stale plans and duplicated helper modules removed; source consolidated into 24 focused files.
+- **Better agent tool selection** — server-level routing instructions returned from `initialize`, plus sharper per-tool descriptions with defaults, alternatives and size guidance.
+- **Modern OpenRouter surface** — `get_generation`, web-search server tool options, catalog expiration warnings and `/key` status in `health_check`.
+- **No MCP SDK runtime dependency** — a minimal lazy-loaded stdio JSON-RPC transport with protocol cancellation and progress notifications.
 
 ### Features
 
-* Added server-level tool routing instructions and refined tool descriptions for modern agents.
-* Added `get_generation`, OpenRouter web-search server-tool options, catalog expiration warnings and `/key` status in `health_check`.
-* Added a lazy-loaded stdio JSON-RPC transport with cancellation and progress notifications; removed the MCP SDK runtime dependency.
-* Manual, tag-driven release pipeline builds once per tag and publishes npm (OIDC), PyPI (Trusted Publishing), multi-arch Docker Hub/GHCR and the GitHub Release.
+- Added server-level tool routing instructions and refined tool descriptions for modern agents.
+- Added `get_generation`, OpenRouter web-search server-tool options, catalog expiration warnings and `/key` status in `health_check`.
+- Added a lazy-loaded stdio JSON-RPC transport with cancellation and progress notifications; removed the MCP SDK runtime dependency.
+- Manual, tag-driven release pipeline builds once per tag and publishes npm (OIDC), PyPI (Trusted Publishing), multi-arch Docker Hub/GHCR and the GitHub Release.
 
 ### Performance
 
-* Startup initialize + `tools/list` median dropped from ~47 ms to ~17 ms via the split bundle and lazy runtime/tool loading.
-* Bundle entry is about 56 KB with lazy chunks; build completes in ~10 ms; tool schemas are precomputed at build time into `src/tool-list.json`.
-* Reduced media copies through lazy data-URL decoding, offset-safe base64 reuse and conditional whitespace stripping; multi-image delivery runs in parallel.
-* Warm model catalog lookups come from a disk-backed cache (~1 ms) instead of a `/models` network round trip.
+- Startup initialize + `tools/list` median dropped from ~47 ms to ~17 ms via the split bundle and lazy runtime/tool loading.
+- Bundle entry is about 56 KB with lazy chunks; build completes in ~10 ms; tool schemas are precomputed at build time into `src/tool-list.json`.
+- Reduced media copies through lazy data-URL decoding, offset-safe base64 reuse and conditional whitespace stripping; multi-image delivery runs in parallel.
+- Warm model catalog lookups come from a disk-backed cache (~1 ms) instead of a `/models` network round trip.
 
 ### Security
 
-* Session budget gating serializes paid calls so concurrent requests cannot exceed `OPENROUTER_SESSION_BUDGET_USD`.
-* State-directory symlink and `save_path` protections prevent writing into async job state.
-* Undecodable images are rejected locally and never uploaded, including reference images and video frames.
-* Dotenv files may supply only the API key, default model names and log level; sandbox roots, endpoint settings and limits come only from real process environment variables.
-* SSRF-guarded remote media fetching with pinned DNS, private-range blocking, redirect checks and decompressed size caps; ambiguous paid POSTs are never auto-retried.
-* Updated `pypa/gh-action-pypi-publish` to 1.14.3 for GHSA-5xjx-3w67-w9x9 and cleared CodeQL alerts in changelog extraction.
+- Session budget gating serializes paid calls so concurrent requests cannot exceed `OPENROUTER_SESSION_BUDGET_USD`.
+- State-directory symlink and `save_path` protections prevent writing into async job state.
+- Undecodable images are rejected locally and never uploaded, including reference images and video frames.
+- Dotenv files may supply only the API key, default model names and log level; sandbox roots, endpoint settings and limits come only from real process environment variables.
+- SSRF-guarded remote media fetching with pinned DNS, private-range blocking, redirect checks and decompressed size caps; ambiguous paid POSTs are never auto-retried.
+- Updated `pypa/gh-action-pypi-publish` to 1.14.3 for GHSA-5xjx-3w67-w9x9 and cleared CodeQL alerts in changelog extraction.
 
 ### Fixes
 
-* Corrected TTS defaults (`hexgrad/kokoro-82m`, voice `af_alloy`, PCM wrapped as WAV).
-* Tightened image decode validation and refreshed version metadata across npm, PyPI, Docker, GHCR and docs.
-* Fixed and re-verified all published release channels from fresh install directories.
+- Corrected TTS defaults (`hexgrad/kokoro-82m`, voice `af_alloy`, PCM wrapped as WAV).
+- Tightened image decode validation and refreshed version metadata across npm, PyPI, Docker, GHCR and docs.
+- Fixed and re-verified all published release channels from fresh install directories.
 
 ## [6.0.0] — 2026-12-17
 
 ### ⚠ BREAKING CHANGES
 
-* Rewrote the server runtime on **Bun ≥ 1.4** with a single-file bundle. Node.js, `sharp`, the `openai` SDK, `dotenv` and Vitest are removed; image handling uses built-in `Bun.Image`.
-* Former tool names `generate_image_dedicated`, `text_to_speech` and `generate_video_from_image` remain hidden aliases, while some removed optional parameters and the `search_models` result shape changed; see the README for current schemas.
-* Default text-to-speech now uses `hexgrad/kokoro-82m` with voice `af_alloy` and PCM output wrapped as WAV.
+- Rewrote the server runtime on **Bun ≥ 1.4** with a single-file bundle. Node.js, `sharp`, the `openai` SDK, `dotenv` and Vitest are removed; image handling uses built-in `Bun.Image`.
+- Former tool names `generate_image_dedicated`, `text_to_speech` and `generate_video_from_image` remain hidden aliases, while some removed optional parameters and the `search_models` result shape changed; see the README for current schemas.
+- Default text-to-speech now uses `hexgrad/kokoro-82m` with voice `af_alloy` and PCM output wrapped as WAV.
 
 ### Features
 
-* Declarative zod tool registry with schema-derived MCP tools/list and one typed upstream HTTP client.
-* Durable file-backed async chat jobs with leases, atomic writes, cancellation and `outcome_unknown` recovery.
-* Model catalog disk cache with stale-while-revalidate, per-modality loading and Map-backed lookups.
-* Added `get_generation`, OpenRouter web-search server tool options, catalog expiration warnings, and `/key` status in `health_check`.
+- Declarative zod tool registry with schema-derived MCP tools/list and one typed upstream HTTP client.
+- Durable file-backed async chat jobs with leases, atomic writes, cancellation and `outcome_unknown` recovery.
+- Model catalog disk cache with stale-while-revalidate, per-modality loading and Map-backed lookups.
+- Added `get_generation`, OpenRouter web-search server tool options, catalog expiration warnings, and `/key` status in `health_check`.
 
 ### Security
 
-* Session budget now serializes paid calls so concurrent calls cannot exceed `OPENROUTER_SESSION_BUDGET_USD`.
-* `save_path` refuses symlinks resolving into the job state directory.
-* Undecodable images are rejected locally; undecodable bytes are never uploaded (including reference images and video frames).
-* Dotenv files may only supply the API key, default model names and log level; sandbox roots and endpoint settings come only from the real environment.
-* SSRF-guarded media fetching with pinned DNS, private-range blocking, redirect checks and size caps; ambiguous paid POSTs are never auto-retried.
+- Session budget now serializes paid calls so concurrent calls cannot exceed `OPENROUTER_SESSION_BUDGET_USD`.
+- `save_path` refuses symlinks resolving into the job state directory.
+- Undecodable images are rejected locally; undecodable bytes are never uploaded (including reference images and video frames).
+- Dotenv files may only supply the API key, default model names and log level; sandbox roots and endpoint settings come only from the real environment.
+- SSRF-guarded media fetching with pinned DNS, private-range blocking, redirect checks and size caps; ambiguous paid POSTs are never auto-retried.
 
 ### Performance
 
-* Single-file Bun bundle builds in milliseconds and ships with only built-in runtime dependencies.
-* Catalog persistence removes the `/models` round trip on warm process starts.
-* CI jobs run in parallel and release builds are performed once per tag.
+- Single-file Bun bundle builds in milliseconds and ships with only built-in runtime dependencies.
+- Catalog persistence removes the `/models` round trip on warm process starts.
+- CI jobs run in parallel and release builds are performed once per tag.
 
 ### Fixes
 
-* Corrected default TTS model, voice and output format for current OpenRouter providers.
-* Updated live E2E script, version metadata and documentation for the Bun toolchain.
-
-# Changelog
-
-All notable changes to `@stabgan/openrouter-mcp-multimodal` are recorded here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+- Corrected default TTS model, voice and output format for current OpenRouter providers.
+- Updated live E2E script, version metadata and documentation for the Bun toolchain.
 
 ## [5.1.3] — 2026-10-22
 
@@ -98,9 +112,6 @@ Patch release: dependency updates and security maintenance.
 - bump @types/node from 26.5.1 to 26.6.4
 - bump Docker node base image digest
 - bump astral-sh/setup-uv from 10.1.0 to 10.3.0
-
-
-All notable changes to `@stabgan/openrouter-mcp-multimodal` are recorded here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [5.1.0] — 2026-10-07
 

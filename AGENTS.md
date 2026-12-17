@@ -55,39 +55,43 @@ Chat: `chat_completion`, `start_chat_completion`, `get_chat_completion_status` �
 
 ## Testing
 
-| Command | What it runs |
-| :--- | :--- |
-| `bun test` / `bun run test` | Unit tests (`test/unit`, no network) |
-| `bun run test:e2e` | Live E2E against real OpenRouter |
-| `bun run test:smoke:npm` | Build → pack → install → boot |
-| `bun run test:smoke:docker` | Docker image boot smoke |
-| `bun run test:smoke:uvx:local` | uvx launcher smoke |
-| `bun run ci` | lint + format:check + typecheck + version:check + build + test |
+| Command                        | What it runs                                                                                   |
+| :----------------------------- | :--------------------------------------------------------------------------------------------- |
+| `bun test` / `bun run test`    | Unit and property tests (`test/unit`, no network; 9 files / 149 tests)                         |
+| `bun run test:compat`          | Build then official MCP client SDK + raw framing tests (`test/compat`, local mock, no network) |
+| `bun run bench`                | Startup, bundle-size and build-time guard                                                      |
+| `bun run test:e2e`             | Live E2E against real OpenRouter                                                               |
+| `bun run test:live`            | Opt-in live smoke: free model, $0.02 session budget, 32 tokens                                 |
+| `bun run test:smoke:npm`       | Build → pack → install → boot                                                                  |
+| `bun run test:smoke:docker`    | Docker image boot smoke                                                                        |
+| `bun run test:smoke:uvx:local` | uvx launcher smoke                                                                             |
+| `bun run ci`                   | lint + format:check + typecheck + version:check + build + test + test:compat + bench           |
 
-Current: **8 test files, 140 tests** (network-free; `FakeOpenRouter` fails on unqueued requests).
+Current: **9 test files, 149 tests** in `test/unit` plus **4 compatibility tests** in `test/compat` (network-free; `FakeOpenRouter` fails on unqueued requests). `scripts/bench.mjs` guards startup ≤80 ms, entry ≤64 KB, total bundle ≤400 KB and build ≤3 s. `scripts/live-smoke.mjs` is manual only and capped at $0.02.
 
 ## Releasing (manual, tag-driven)
 
 1. Bump `package.json`, `src/version.ts` (`VERSION`), `python/pyproject.toml`, `python/mcp_server_openrouter_multimodal/__init__.py`, `server.json`, `CHANGELOG.md`, and pinned docs (`README.md`, `python/README.md`, `.env.example`).
 2. Run `bun run version:check` and `bun run ci`, plus smoke tests.
 3. Commit and merge to `main`; tag `vX.Y.Z` and `git push origin vX.Y.Z`.
-4. `.github/workflows/publish.yml` verifies the tag, runs `bun run ci` once in the `ci` job, then publishes npm (OIDC trusted publishing), PyPI (Trusted Publishing), multi-arch Docker Hub/GHCR images and the GitHub Release from `CHANGELOG.md`.
+4. `.github/workflows/publish.yml` verifies the tag, runs `bun run ci` once in the `ci` job, then publishes npm (OIDC + provenance), PyPI (Trusted Publishing + PEP 740 attestations), multi-arch Docker Hub/GHCR images (provenance + SBOM attestations + keyless cosign signatures), a CycloneDX SBOM and build-provenance attestations, and the GitHub Release from `CHANGELOG.md`. Image digests are appended to the release notes and recorded in `docs/RELEASING.md`.
 
 ## Repo map
 
-| Area | Location |
-| :--- | :--- |
-| Entry + stdio transport | `src/main.ts`, `src/stdio.ts`, `src/tool-list.json` |
-| Registry + execution | `src/registry.ts`, `src/server.ts`, `src/tools/index.ts` |
-| Tool specs | `src/tools/*.ts` |
-| Upstream client + catalog | `src/upstream/client.ts`, `src/upstream/catalog.ts` |
-| Config + errors + logging | `src/config.ts`, `src/errors.ts` |
-| Sandbox + SSRF + media | `src/io/sandbox.ts`, `src/io/fetch-guard.ts`, `src/io/media.ts` |
-| Async jobs + results | `src/jobs/store.ts`, `src/results.ts` |
-| Tests | `test/unit/`, `test/helpers.ts` |
-| Python uvx launcher | `python/mcp_server_openrouter_multimodal/` |
-| Release/publish | `.github/workflows/ci.yml`, `.github/workflows/publish.yml`, `docs/RELEASING.md` |
-| Docs/policy | `README.md`, `SECURITY.md`, `CHANGELOG.md`, `docs/RELEASING.md` |
+| Area                      | Location                                                                           |
+| :------------------------ | :--------------------------------------------------------------------------------- |
+| Entry + stdio transport   | `src/main.ts`, `src/stdio.ts`, `src/tool-list.json`                                |
+| Registry + execution      | `src/registry.ts`, `src/server.ts`, `src/tools/index.ts`                           |
+| Tool specs                | `src/tools/*.ts`                                                                   |
+| Upstream client + catalog | `src/upstream/client.ts`, `src/upstream/catalog.ts`                                |
+| Config + errors + logging | `src/config.ts`, `src/errors.ts`                                                   |
+| Sandbox + SSRF + media    | `src/io/sandbox.ts`, `src/io/fetch-guard.ts`, `src/io/media.ts`                    |
+| Async jobs + results      | `src/jobs/store.ts`, `src/results.ts`                                              |
+| Tests                     | `test/unit/` (incl. properties), `test/compat/protocol.test.ts`, `test/helpers.ts` |
+| Bench + live smoke        | `scripts/bench.mjs`, `scripts/live-smoke.mjs`, `.github/workflows/live-smoke.yml`  |
+| Python uvx launcher       | `python/mcp_server_openrouter_multimodal/`                                         |
+| Release/publish           | `.github/workflows/ci.yml`, `.github/workflows/publish.yml`, `docs/RELEASING.md`   |
+| Docs/policy               | `README.md`, `SECURITY.md`, `CHANGELOG.md`, `docs/RELEASING.md`                    |
 
 ## Adding a new tool
 
