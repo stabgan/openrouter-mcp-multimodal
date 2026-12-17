@@ -132,15 +132,16 @@ export class JobStore {
 
   private async finish(record: JobRecord, patch: Partial<JobRecord>): Promise<void> {
     Object.assign(record, patch);
+    // Keep the final record readable in memory until it is on disk so concurrent polls
+    // never fall through to a missing or stale file. A failed write only costs durability.
+    await this.write(record).catch((err: unknown) =>
+      log('error', 'job.persist_failed', { job_id: record.id, err: String(err) }),
+    );
     this.running.delete(record.id);
     if (this.running.size === 0 && this.heartbeat) {
       clearInterval(this.heartbeat);
       this.heartbeat = null;
     }
-    // The in-memory copy is already final; a failed write only costs durability.
-    await this.write(record).catch((err: unknown) =>
-      log('error', 'job.persist_failed', { job_id: record.id, err: String(err) }),
-    );
   }
 
   private async renew(): Promise<void> {
