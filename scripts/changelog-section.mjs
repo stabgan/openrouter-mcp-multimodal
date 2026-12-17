@@ -12,11 +12,13 @@ const changelog = readFileSync(
   fileURLToPath(new URL('../CHANGELOG.md', import.meta.url)),
   'utf8',
 );
-const escaped = version.replace(/\./g, '\\.');
-const re = new RegExp(`## \\[${escaped}\\][\\s\\S]*?(?=\\n## \\[|$)`);
-const match = changelog.match(re);
-if (!match) {
+const heading = `## [${version}]`;
+const lines = changelog.split('\n');
+const start = lines.findIndex((line) => line.startsWith(heading));
+if (start < 0) {
   console.error(`No CHANGELOG section for ${version}`);
   process.exit(1);
 }
-process.stdout.write(`${match[0].trim()}\n`);
+let end = start + 1;
+while (end < lines.length && !lines[end].startsWith('## [')) end += 1;
+process.stdout.write(`${lines.slice(start, end).join('\n').trim()}\n`);
