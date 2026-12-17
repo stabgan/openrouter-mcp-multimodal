@@ -8,7 +8,9 @@ import { VERSION } from '../version.ts';
  * - `paid`: a POST that bills on success (chat, embeddings, images, speech).
  * - `submit`: a POST that starts a billed job (video, batch).
  * OpenRouter has no idempotency key for `paid` or `submit`, so those are retried
- * only when the request provably was not accepted.
+ * only when the request provably was not accepted: a 429, or a connection that
+ * failed before any byte was sent. A 5xx (even with Retry-After) is ambiguous
+ * and is never retried for those classes.
  */
 export type EndpointClass = 'read' | 'download' | 'paid' | 'submit';
 
@@ -194,6 +196,7 @@ export function upstreamError(
 export class OpenRouter {
   private spent = 0;
   private readonly charged = new Set<string>();
+  private readonly pendingSubmits = new Set<string>();
   private readonly fetchImpl: typeof fetch;
   private readonly clock: Clock;
   private readonly origin: string;
@@ -224,7 +227,20 @@ export class OpenRouter {
    * return; a poll repeats the same cost every time, so it is never counted on its own.
    */
   charge(key: string, cost: unknown): void {
-    if (!this.charged.has(key) && this.account({ cost })) this.charged.add(key);
+    if (this.charged.has(key)) return;
+    if (this.account({ cost })) {
+      this.charged.add(key);
+      this.pendingSubmits.delete(key);
+    }
+  }
+
+  /** Remember a submitted video job whose cost is not known until it is collected or fails. */
+  markPending(key: string): void {
+    this.pendingSubmits.add(key);
+  }
+
+  clearPending(key: string): void {
+    this.pendingSubmits.delete(key);
   }
 
   /**
@@ -279,10 +295,12 @@ export class OpenRouter {
     const method = o.method ?? (o.body === undefined ? 'GET' : 'POST');
     const label = `${method} ${path.replace(/\?.*/, '')}`;
     const budget = this.opts.sessionBudgetUsd ?? 0;
-    if (!idempotent && budget > 0 && this.spentUsd >= budget) {
+    if (!idempotent && budget > 0 && (this.spentUsd >= budget || this.pendingSubmits.size > 0)) {
       throw new ToolError(
         ErrorCode.CREDITS_EXHAUSTED,
-        `Session budget of $${budget} reached ($${this.spentUsd.toFixed(4)} spent). Raise OPENROUTER_SESSION_BUDGET_USD to continue.`,
+        this.pendingSubmits.size > 0
+          ? 'A submitted video job is not collected yet; its cost must be accounted before another paid call. Collect or cancel it first.'
+          : `Session budget of $${budget} reached ($${this.spentUsd.toFixed(4)} spent). Raise OPENROUTER_SESSION_BUDGET_USD to continue.`,
       );
     }
     const url = this.url(path, o.query);
@@ -335,9 +353,12 @@ export class OpenRouter {
       if (res.ok) return res;
 
       const wait = retryAfterMs(res.headers);
+      // Idempotent calls retry any transient status. A paid or submit POST retries
+      // only a 429, which proves the request was rejected before being processed;
+      // a 5xx may have been accepted and billed, so it surfaces without a retry.
       const transient = idempotent
         ? res.status === 408 || res.status === 429 || res.status >= 500
-        : res.status === 429 || (res.status === 503 && wait !== undefined);
+        : res.status === 429;
       if (transient && attempt < MAX_RETRIES && (wait ?? 0) <= MAX_RETRY_AFTER_MS) {
         await res.body?.cancel().catch(() => {});
         await this.clock.sleep(backoff(attempt, wait));
@@ -349,7 +370,17 @@ export class OpenRouter {
       } catch {
         json = undefined;
       }
-      throw upstreamError(res.status, errorBody(json), label, wait);
+      const failure = upstreamError(res.status, errorBody(json), label, wait);
+      if (!idempotent && res.status !== 429 && (res.status >= 500 || res.status === 408)) {
+        const { retry_after_seconds: _retry, ...meta } = failure.meta;
+        throw new ToolError(
+          failure.code,
+          `${failure.message} The request may have been accepted and billed; it was not retried.`,
+          { ...meta, retryable: false, outcome: 'unknown' },
+          { cause: failure },
+        );
+      }
+      throw failure;
     }
   }
 
@@ -373,7 +404,21 @@ export class OpenRouter {
       }
       const embedded = embeddedError(data, path, o.allowErrorField);
       if (embedded) throw embedded;
-      if (cls !== 'read') this.account((data as { usage?: unknown } | null)?.usage);
+      if (cls === 'submit') {
+        const d = data as { id?: unknown; usage?: unknown } | null;
+        const id = typeof d?.id === 'string' && d.id ? d.id : undefined;
+        const cost = (d?.usage as { cost?: unknown } | undefined)?.cost;
+        if (id) {
+          this.charge(id, cost);
+          if (!this.charged.has(id)) this.pendingSubmits.add(id);
+        } else if (typeof cost === 'number' && Number.isFinite(cost) && cost > 0) {
+          this.charge(`invalid_video_${Bun.randomUUIDv7()}`, cost);
+        } else {
+          this.pendingSubmits.add(`invalid_video_${Bun.randomUUIDv7()}`);
+        }
+      } else if (cls !== 'read') {
+        this.account((data as { usage?: unknown } | null)?.usage);
+      }
       return data as T;
     });
   }

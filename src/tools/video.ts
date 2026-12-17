@@ -34,6 +34,24 @@ interface VideoJob {
 
 const jobPath = (id: string): string => `/videos/${encodeURIComponent(id)}`;
 
+/** Count a completed job's cost. `charge` is idempotent per video id. */
+function chargeJob(ctx: Ctx, id: string, job: VideoJob): void {
+  ctx.or.charge(id, (job.usage as { cost?: unknown } | undefined)?.cost);
+}
+
+/** Keep a poll failure's code, message and meta, and attach the paid job id. */
+function pollError(id: string, err: unknown): ToolError {
+  if (err instanceof ToolError) {
+    return new ToolError(err.code, err.message, { ...err.meta, video_id: id }, { cause: err });
+  }
+  return new ToolError(
+    ErrorCode.INTERNAL,
+    err instanceof Error ? err.message : String(err),
+    { video_id: id },
+    { cause: err },
+  );
+}
+
 export const analyzeVideo = defineTool({
   name: 'analyze_video',
   title: 'Analyze video',
@@ -103,10 +121,11 @@ function pollOnce(ctx: Ctx, id: string, pollingUrl?: string): Promise<VideoJob> 
 }
 
 /** Throws for a failed job, returns whether the job is completed. */
-function isDone(job: VideoJob, id: string): boolean {
+function isDone(job: VideoJob, id: string, ctx?: Pick<Ctx, 'or'>): boolean {
   const status = String(job.status ?? '').toLowerCase();
   if (status === 'completed') return true;
   if (FAILED.has(status)) {
+    ctx?.or.charge(id, (job.usage as { cost?: unknown } | undefined)?.cost);
     const reason = typeof job.error === 'string' ? job.error : job.error?.message;
     throw new ToolError(
       ErrorCode.JOB_FAILED,
@@ -138,8 +157,12 @@ async function waitForJob(ctx: Ctx, id: string, pollingUrl: string | undefined, 
       job = await pollOnce(ctx, id, pollingUrl);
       failures = 0;
     } catch (err) {
-      // Auth, 404 and the like say the job cannot be polled at all: stop at once.
-      if (!(err instanceof ToolError) || !TRANSIENT.has(err.code) || ctx.signal.aborted) throw err;
+      // Auth, 404 and the like say the job cannot be polled at all: stop at once,
+      // keeping the paid job id so the caller can still recover it.
+      if (!(err instanceof ToolError) || !TRANSIENT.has(err.code) || ctx.signal.aborted) {
+        ctx.or.clearPending(id);
+        throw pollError(id, err);
+      }
       if (++failures < MAX_POLL_FAILURES) continue;
       throw new ToolError(
         err.code,
@@ -152,12 +175,17 @@ async function waitForJob(ctx: Ctx, id: string, pollingUrl: string | undefined, 
       `Video ${id}: ${job.status}`,
       typeof job.progress === 'number' ? job.progress : undefined,
     );
-    if (isDone(job, id)) return { job, done: true };
+    if (isDone(job, id, ctx)) {
+      chargeJob(ctx, id, job);
+      return { job, done: true };
+    }
   }
   return { job, done: false };
 }
 
 async function collect(ctx: Ctx, id: string, job: VideoJob, save?: string): Promise<ToolOutput> {
+  // A completed job is billed upstream whether or not its download or save succeeds.
+  chargeJob(ctx, id, job);
   const maxBytes = ctx.cfg.limits.generatedVideoBytes;
   const { bytes, contentType } = await ctx.or.bytes('download', `${jobPath(id)}/content`, {
     query: { index: 0 },
@@ -175,7 +203,6 @@ async function collect(ctx: Ctx, id: string, job: VideoJob, save?: string): Prom
     );
   }
   const out = await deliver(bytes, mime, 'video', ctx.cfg, save);
-  ctx.or.charge(id, (job.usage as { cost?: unknown } | undefined)?.cost);
   return {
     text: `Video saved to ${out.path} (${out.bytes} bytes, ${out.mime}).`,
     data: { state: 'completed', video_id: id, path: out.path, bytes: out.bytes, mime: out.mime },
@@ -211,19 +238,15 @@ export const generateVideo = defineTool({
   }),
   async handler(args, ctx) {
     const save = await outputPath(args.save_path, ctx.cfg);
-    const frames = await Promise.all(
-      (
-        [
-          ['first_frame', args.image],
-          ['last_frame', args.last_image],
-        ] as const
-      )
-        .filter(([, src]) => src)
-        .map(async ([frame_type, src]) => {
-          const img = await optimizeImage(await loadMedia(src!, 'image', ctx), ctx.cfg);
-          return { ...imagePart(img), frame_type };
-        }),
-    );
+    const frames: Array<ReturnType<typeof imagePart> & { frame_type: string }> = [];
+    for (const [frame_type, src] of [
+      ['first_frame', args.image],
+      ['last_frame', args.last_image],
+    ] as const) {
+      if (!src) continue;
+      const img = await optimizeImage(await loadMedia(src, 'image', ctx), ctx.cfg);
+      frames.push({ ...imagePart(img), frame_type });
+    }
     const model = args.model ?? ctx.cfg.models.videoGen;
     // A failed or ambiguous submit surfaces as is: the client never resubmits a billed job.
     const job = await ctx.or.json<VideoJob>('submit', '/videos', {
@@ -246,6 +269,8 @@ export const generateVideo = defineTool({
         'OpenRouter accepted the video request but returned no usable job id.',
       );
     }
+    // Submit accounting and the pending-cost reservation are done inside the
+    // client's budget critical section before the response is returned.
     if (!args.wait) return running(id, job, 'Not waiting, as requested.');
 
     const { job: last, done } = await waitForJob(
@@ -269,12 +294,32 @@ export const getVideoStatus = defineTool({
   input: z.object({
     video_id: videoId,
     download: z.boolean().default(true).describe('Save the video if the job has completed.'),
+    abandon: z
+      .boolean()
+      .optional()
+      .describe('Drop the local pending budget reservation when a job can no longer be polled.'),
     save_path: savePath,
   }),
   async handler(args, ctx) {
     const id = args.video_id;
-    const job = await pollOnce(ctx, id);
-    if (!isDone(job, id)) return running(id, job, 'Not finished yet.');
+    if (args.abandon) {
+      ctx.or.clearPending(id);
+      return {
+        text: `Stopped tracking ${id} locally. The provider may still bill for it.`,
+        data: { video_id: id, state: 'abandoned' },
+        meta: { id },
+      };
+    }
+    let job: VideoJob;
+    try {
+      job = await pollOnce(ctx, id);
+    } catch (err) {
+      if (err instanceof ToolError && !TRANSIENT.has(err.code)) ctx.or.clearPending(id);
+      throw err;
+    }
+    if (!isDone(job, id, ctx)) return running(id, job, 'Not finished yet.');
+    // A completed job is billed upstream; count it before any output or return can fail.
+    chargeJob(ctx, id, job);
     if (!args.download) {
       return {
         text: `Video job ${id} has completed. Call again with download true to save it.`,

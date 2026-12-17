@@ -1,0 +1,40 @@
+{
+  "findings": [
+    {
+      "status": "unresolved",
+      "title": "Push access to metrics branch runs mutable script with a write-scoped token",
+      "where": ".github/workflows/metrics.yml:15",
+      "cwe": 829,
+      "message": "The daily metrics workflow checks out the mutable metrics branch and executes scripts/harvest-metrics.mjs with contents:write and GH_TOKEN set to METRICS_TOKEN or GITHUB_TOKEN.",
+      "missing": "Whether push access to the metrics branch is restricted to trusted maintainers and whether METRICS_TOKEN has a scope broader than read-only metrics access.",
+      "settle": "Inspect the metrics branch protection/ruleset and the METRICS_TOKEN scopes; run a local copy against a temporary branch with a test token to observe the script's push permissions."
+    },
+    {
+      "status": "unresolved",
+      "title": "Anyone with tag push access can publish npm, PyPI, Docker and release assets",
+      "where": ".github/workflows/publish.yml:6",
+      "cwe": 863,
+      "message": "Publish jobs run on any v* tag with OIDC and Docker Hub credentials but declare no protected environment or reviewer gate; the tag/version check only requires matching package.json.",
+      "missing": "Whether tag creation and repository write access are restricted to trusted maintainers and whether a protected environment or tag ruleset requires review.",
+      "settle": "Inspect GitHub tag rulesets, branch protection and environment protection for the publish jobs; verify who can push a v* tag."
+    },
+    {
+      "status": "supported_static",
+      "title": "Mutable action tags and unpinned npm or hatchling run in publishing jobs",
+      "where": ".github/workflows/publish.yml:68",
+      "cwe": 494,
+      "message": "Publishing jobs install npm@latest, build with an unpinned hatchling backend, and use action tags rather than full commit SHAs while holding id-token:write or Docker Hub credentials.",
+      "missing": "Whether the release threat model treats upstream action or package compromise as in scope and which exact commits or versions are approved.",
+      "settle": "Pin every action to a reviewed commit SHA and pin npm and hatchling to exact versions; add a workflow-config test that rejects mutable refs."
+    },
+    {
+      "status": "unresolved",
+      "title": "Model-returned same-origin URLs can trigger authenticated GETs beyond media",
+      "where": "src/tools/image.ts:83",
+      "cwe": 441,
+      "message": "download and pollOnce check only that a model-returned URL has the OpenRouter origin; a same-origin absolute URL is fetched with the bearer key through OpenRouter rather than being restricted to media or video paths.",
+      "missing": "Whether OpenRouter exposes same-origin GET paths with sensitive data or side effects and whether fetch redirects strip Authorization if a same-origin path redirects off-origin.",
+      "settle": "Review OpenRouter GET endpoints and fetch redirect behavior; allowlist the expected /images, /videos and content paths and test a same-origin /key URL."
+    }
+  ]
+}

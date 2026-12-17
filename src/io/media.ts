@@ -190,6 +190,7 @@ export const audioPart = (m: Media) => ({
 });
 
 const MiB = 1024 * 1024;
+const MAX_IMAGE_PIXELS = 40_000_000;
 
 /** Formats vision models accept as-is when re-encoding is not possible. */
 const PASSTHROUGH = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -200,9 +201,20 @@ const PASSTHROUGH = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif
  */
 export async function validateImage(media: Media): Promise<Media> {
   try {
-    await new Bun.Image(media.bytes).metadata();
+    const image = new Bun.Image(media.bytes);
+    const { width, height } = await image.metadata();
+    if (!(width > 0) || !(height > 0) || width * height > MAX_IMAGE_PIXELS) {
+      throw new ToolError(
+        ErrorCode.RESOURCE_TOO_LARGE,
+        `Image is ${width}x${height}; the pixel limit is ${MAX_IMAGE_PIXELS}.`,
+      );
+    }
+    // `metadata()` only parses the header; force a full decode so a valid IHDR with a
+    // corrupt IDAT (or any other forged image) is refused.
+    await image.resize(1, 1).png().bytes();
     return media;
   } catch (err) {
+    if (err instanceof ToolError) throw err;
     throw new ToolError(
       ErrorCode.UNSUPPORTED_FORMAT,
       `Could not decode ${media.mime} image.`,
@@ -221,16 +233,27 @@ export async function optimizeImage(media: Media, cfg: Config): Promise<Media> {
   try {
     const image = new Bun.Image(media.bytes);
     const { width, height } = await image.metadata();
+    if (!(width > 0) || !(height > 0) || width * height > MAX_IMAGE_PIXELS) {
+      throw new ToolError(
+        ErrorCode.RESOURCE_TOO_LARGE,
+        `Image is ${width}x${height}; the pixel limit is ${MAX_IMAGE_PIXELS}.`,
+      );
+    }
     const max = cfg.maxImageDimension;
     // Already a common format, small and within bounds: nothing to gain from re-encoding.
-    if (PASSTHROUGH.has(media.mime) && Math.max(width, height) <= max && media.bytes.length < MiB)
+    if (PASSTHROUGH.has(media.mime) && Math.max(width, height) <= max && media.bytes.length < MiB) {
+      // `metadata()` only parses the header; decode the pixels before passing the
+      // original bytes through, so corrupt bodies are never uploaded.
+      await image.resize(1, 1).png().bytes();
       return media;
+    }
     const sized =
       Math.max(width, height) > max
         ? image.resize(max, max, { fit: 'inside', withoutEnlargement: true })
         : image;
     return { bytes: await sized.jpeg({ quality: cfg.jpegQuality }).bytes(), mime: 'image/jpeg' };
   } catch (err) {
+    if (err instanceof ToolError) throw err;
     throw new ToolError(
       ErrorCode.UNSUPPORTED_FORMAT,
       `Could not decode ${media.mime} image.`,

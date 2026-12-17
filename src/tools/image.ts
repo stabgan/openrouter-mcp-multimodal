@@ -51,11 +51,11 @@ export const analyzeImage = defineTool({
     provider,
   }),
   async handler(args, ctx) {
-    const parts = await Promise.all(
-      [args.image, ...(args.images ?? [])].map(async (src) =>
-        imagePart(await optimizeImage(await loadMedia(src, 'image', ctx), ctx.cfg)),
-      ),
-    );
+    const parts: ReturnType<typeof imagePart>[] = [];
+    for (const src of [args.image, ...(args.images ?? [])]) {
+      const media = await loadMedia(src, 'image', ctx);
+      parts.push(imagePart(await optimizeImage(media, ctx.cfg)));
+    }
     const model = args.model ?? ctx.cfg.defaultModel;
     const { res, text } = await chatComplete(ctx, {
       model,
@@ -159,11 +159,13 @@ export const generateImage = defineTool({
   }),
   async handler(args, ctx) {
     const save = await outputPath(args.save_path, ctx.cfg);
-    const refsPromise = Promise.all(
-      (args.input_images ?? []).map(async (src) =>
-        imagePart(await validateImage(await loadMedia(src, 'image', ctx))),
-      ),
-    );
+    const refsPromise = (async () => {
+      const refs: ReturnType<typeof imagePart>[] = [];
+      for (const src of args.input_images ?? []) {
+        refs.push(imagePart(await validateImage(await loadMedia(src, 'image', ctx))));
+      }
+      return refs;
+    })();
     const endpointPromise =
       args.endpoint === 'auto' ? pickEndpoint(args.model, ctx) : Promise.resolve(args.endpoint);
     const [refs, endpoint] = await Promise.all([refsPromise, endpointPromise]);

@@ -2,19 +2,26 @@
 
 All notable changes to `@stabgan/openrouter-mcp-multimodal` are recorded here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.1.1] — 2026-12-18
 
-### Added
+Security, budget and reliability hardening for the 6.1 line.
 
-- Official MCP client compatibility suite: real SDK initialize/tools-list, tool call, progress notifications, cancellation propagation, plus malformed JSON-RPC frames and chunked framing fuzz in CI.
-- Seeded property tests for path-sandbox containment, IPv4/IPv6 SSRF address parsing (decimal, octal, hex, compressed and embedded forms), media sniffers and data-URL parsing.
-- Supply-chain hardening: npm provenance, PyPI PEP 740 attestations, Docker provenance/SBOM attestations and keyless cosign signatures, build-provenance attestations, and a CycloneDX SBOM attached to the GitHub Release.
-- Optional manual live-smoke workflow using `OPENROUTER_API_KEY` with a free model, $0.02 session budget and 32-token cap.
-- Benchmark guard for median startup, entry/total bundle size and build time.
+### Security
 
-### Fixed
+- **Dotenv isolation:** `loadConfig` now scans every file Bun auto-loads, including `.env.<NODE_ENV>.local` and dotted mode names such as `staging.eu`, while rejecting traversal in mode names. Sandbox roots, endpoint settings and limits cannot come from a repository dotenv file.
+- **Output sandbox:** `save_path` now refuses secret-named files and directories in both sandbox modes, including `.env*`, `.git-credentials`, `.docker`, `.ssh`, `.aws` and case variants on case-insensitive filesystems. Symlinked output ancestors are resolved before `mkdir`, and unsafe-path mode can no longer symlink into the job state directory.
+- **Paid-call safety:** paid/submit POSTs no longer retry on HTTP 503; ambiguous 5xx failures carry `retryable: false` and `outcome: unknown` without `retry_after_seconds`, so an agent cannot accidentally bill twice.
+- **Budget accounting:** video job costs are charged before download/save and on `get_video_status`, failed jobs charge reported usage, malformed submit ids account usage, submit-response charges are idempotent, and uncollected video jobs reserve a pending budget guard until collected, failed or explicitly abandoned with `get_video_status(abandon: true)`.
+- **Session caps and jobs:** `start_chat_completion` now reserves its 20-job slot synchronously before writing, serializes per-job writes so heartbeats cannot overwrite completed state, and rejects overflow starts instead of queueing unbounded work.
+- **Stale lease recovery:** stale-lease recovery re-reads the job file and compares state/update/lease timestamps before writing `outcome_unknown`, so a concurrent owner completion is not overwritten by a stale reader.
+- **Image validation:** JPEG/PNG/WebP/GIF inputs are fully decoded before upload, with a pixel-count bound and sequential decoding for multi-image/reference batches; corrupt headers and decompression bombs are refused locally.
+- **Result caps:** data-only tool results, structured content and async job data are bounded; `capText` is idempotent, preserves structured-content omission markers, and reports accurate truncation counts.
+- **Live E2E safety:** the live E2E script defaults to a positive session spend cap, trims empty override values, and validates invalid model ids before the paid video submit so pending-video guards do not mask expected validation errors.
 
-- Secret-named path segments are now rejected at any depth inside a sandbox root, not only as the final basename.
+### Verification
+
+- Added 10 security proof tests in `test/unit/audit.security.test.ts` covering dotenv mode-local redirects, output secret overwrites, video charge ordering, 503 ambiguity, concurrent job caps, result caps, corrupt image decode, and malformed submit id accounting.
+- `bun run ci` passes with 159 unit/property tests, 4 official MCP client compatibility tests, and the benchmark guard.
 
 ## [6.1.0] — 2026-12-17
 

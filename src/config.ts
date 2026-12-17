@@ -109,9 +109,23 @@ const DOTENV_ALLOWED = new Set([
   'OPENROUTER_LOG_LEVEL',
 ]);
 
+/**
+ * Bun also auto-loads `.env.<NODE_ENV>.local` in the working directory.
+ * A mode name is only a safe file suffix when it is a plain identifier:
+ * separators or traversal could point the scan outside `cwd`.
+ */
+function dotenvMode(nodeEnv: string | undefined): string | undefined {
+  return nodeEnv && nodeEnv !== '.' && nodeEnv !== '..' && !/[\\/\0]/.test(nodeEnv)
+    ? nodeEnv
+    : undefined;
+}
+
 function dotenvNames(cwd: string, nodeEnv = 'development'): Set<string> {
   const names = new Set<string>();
-  for (const file of ['.env', `.env.${nodeEnv}`, '.env.local']) {
+  const files = ['.env', '.env.local'];
+  const mode = dotenvMode(nodeEnv);
+  if (mode) files.push(`.env.${mode}`, `.env.${mode}.local`);
+  for (const file of files) {
     const full = path.join(cwd, file);
     try {
       if (!existsSync(full)) continue;

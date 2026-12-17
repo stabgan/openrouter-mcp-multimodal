@@ -17,31 +17,6 @@
   <a href="https://bun.sh"><img src="https://img.shields.io/badge/bun-%E2%89%A51.4-f472b6?logo=bun&logoColor=white" alt="Bun 1.4+" /></a>
 </p>
 
-<p align="center">
-  <a href="https://www.npmjs.com/package/@stabgan/openrouter-mcp-multimodal"><img src="https://img.shields.io/npm/dm/@stabgan/openrouter-mcp-multimodal.svg?label=npm%20downloads%2Fmonth&color=cb3837&logo=npm" alt="npm downloads per month" /></a>
-  <a href="https://www.npmjs.com/package/@stabgan/openrouter-mcp-multimodal"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstabgan%2Fopenrouter-mcp-multimodal%2Fmetrics%2Fmetrics%2Fbadges%2Fnpm.json" alt="npm all-time downloads" /></a>
-  <a href="https://pypi.org/project/mcp-server-openrouter-multimodal/"><img src="https://img.shields.io/pypi/dm/mcp-server-openrouter-multimodal.svg?label=pypi%20downloads%2Fmonth&color=3775A9&logo=pypi&logoColor=white" alt="PyPI downloads per month" /></a>
-  <a href="https://pypi.org/project/mcp-server-openrouter-multimodal/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstabgan%2Fopenrouter-mcp-multimodal%2Fmetrics%2Fmetrics%2Fbadges%2Fpypi.json" alt="PyPI all-time downloads" /></a>
-  <a href="https://hub.docker.com/r/stabgan/openrouter-mcp-multimodal"><img src="https://img.shields.io/docker/pulls/stabgan/openrouter-mcp-multimodal.svg?label=docker%20pulls%20%C2%B7%20all-time&color=2496ed&logo=docker&logoColor=white" alt="Docker Hub all-time pulls" /></a>
-  <a href="https://hub.docker.com/r/stabgan/openrouter-mcp-multimodal"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstabgan%2Fopenrouter-mcp-multimodal%2Fmetrics%2Fmetrics%2Fbadges%2Ftotal.json" alt="total downloads" /></a>
-  <a href="https://hub.docker.com/r/stabgan/openrouter-mcp-multimodal"><img src="https://img.shields.io/docker/image-size/stabgan/openrouter-mcp-multimodal?label=image%20size&logo=docker&logoColor=white" alt="Docker image size" /></a>
-  <a href="https://github.com/stabgan/openrouter-mcp-multimodal/stargazers"><img src="https://img.shields.io/github/stars/stabgan/openrouter-mcp-multimodal.svg?label=stars&logo=github" alt="GitHub stars" /></a>
-  <a href="https://github.com/stabgan/openrouter-mcp-multimodal/network/members"><img src="https://img.shields.io/github/forks/stabgan/openrouter-mcp-multimodal.svg?label=forks&logo=github" alt="GitHub forks" /></a>
-</p>
-
-## Adoption
-
-Live counters from the [`metrics` branch](https://github.com/stabgan/openrouter-mcp-multimodal/tree/metrics/metrics), snapshot **2026-12-17**:
-
-| Channel             |   All-time |           Last 30 days |
-| :------------------ | ---------: | ---------------------: |
-| npm                 |     23,726 |                  2,395 |
-| PyPI                |      8,990 |                    476 |
-| Docker Hub pulls    |     33,404 |                      — |
-| **Total downloads** | **66,120** | **2,871** (npm + PyPI) |
-
-**105 stars · 30 forks · 124 Docker tags · 31 npm versions · latest 6.1.0.** Daily collection is automated by [`.github/workflows/metrics.yml`](.github/workflows/metrics.yml); npm + PyPI daily series over the last 90 complete days (Sep 18–Dec 16) total **11,825** downloads.
-
 ## Quick start
 
 Requires [Bun](https://bun.sh) 1.4+ and an OpenRouter API key ([free tier works](https://openrouter.ai/keys)).
@@ -65,17 +40,17 @@ Add it to an MCP client:
 }
 ```
 
-Pin a release with `@stabgan/openrouter-mcp-multimodal@6.1.0`. Client config paths: Cursor `.cursor/mcp.json` or Settings → MCP; Claude Desktop `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows); VS Code `.vscode/mcp.json`; Windsurf Settings → MCP.
+Pin a release with `@stabgan/openrouter-mcp-multimodal@6.1.1`. Client config paths: Cursor `.cursor/mcp.json` or Settings → MCP; Claude Desktop `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows); VS Code `.vscode/mcp.json`; Windsurf Settings → MCP.
 
 ## Install
 
 | Method                 | Requirements              | Command                                                                                     |
 | :--------------------- | :------------------------ | :------------------------------------------------------------------------------------------ |
-| **bunx** (recommended) | Bun 1.4+                  | `bunx @stabgan/openrouter-mcp-multimodal` (pin `@6.1.0`)                                    |
+| **bunx** (recommended) | Bun 1.4+                  | `bunx @stabgan/openrouter-mcp-multimodal` (pin `@6.1.1`)                                    |
 | **bun global**         | Bun 1.4+                  | `bun add -g @stabgan/openrouter-mcp-multimodal`, then `openrouter-multimodal`               |
-| **uvx / pipx**         | Python 3.10+ and Bun 1.4+ | `uvx mcp-server-openrouter-multimodal` (pin `OPENROUTER_MCP_NPM_VERSION=6.1.0`)             |
-| **Docker Hub**         | Docker                    | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:6.1.0`      |
-| **GHCR**               | Docker                    | `ghcr.io/stabgan/openrouter-mcp-multimodal:6.1.0`                                           |
+| **uvx / pipx**         | Python 3.10+ and Bun 1.4+ | `uvx mcp-server-openrouter-multimodal` (pin `OPENROUTER_MCP_NPM_VERSION=6.1.1`)             |
+| **Docker Hub**         | Docker                    | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:6.1.1`      |
+| **GHCR**               | Docker                    | `ghcr.io/stabgan/openrouter-mcp-multimodal:6.1.1`                                           |
 | **Local clone**        | Bun 1.4+                  | `bun install && bun run build`, then `"command": "bun", "args": ["/path/to/dist/index.js"]` |
 | **MCP Registry**       | npm or OCI                | `io.github.stabgan/openrouter-multimodal`                                                   |
 
@@ -151,7 +126,27 @@ Release workflow: [`publish.yml`](.github/workflows/publish.yml); details: [`doc
 - **~17 ms** median initialize + `tools/list` (from ~47 ms before 6.1): minimal newline-delimited JSON-RPC stdio transport, schema list precomputed at build time, and lazy loading of tools and runtime on the first tool call.
 - **Split Bun bundle**: 56 KB entry plus lazy chunks, no runtime dependencies; `bun run build` takes ~11 ms. Docker uses `oven/bun:1.4-alpine`, non-root.
 - **Catalog**: disk-backed model cache with stale-while-revalidate loads in ~1 ms warm instead of a network `/models` round trip.
-- **Verification**: 149 network-free unit/property tests in 9 files, 4 official MCP client compatibility tests, a benchmark guard, smoke tests and an opt-in live smoke.
+- **Verification**: 159 network-free unit/property tests in 10 files, 4 official MCP client compatibility tests, a benchmark guard, smoke tests and an opt-in live smoke.
+
+## Adoption
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@stabgan/openrouter-mcp-multimodal"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstabgan%2Fopenrouter-mcp-multimodal%2Fmetrics%2Fmetrics%2Fbadges%2Fnpm.json" alt="npm all-time downloads" /></a>
+  <a href="https://pypi.org/project/mcp-server-openrouter-multimodal/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstabgan%2Fopenrouter-mcp-multimodal%2Fmetrics%2Fmetrics%2Fbadges%2Fpypi.json" alt="PyPI all-time downloads" /></a>
+  <a href="https://hub.docker.com/r/stabgan/openrouter-mcp-multimodal"><img src="https://img.shields.io/docker/pulls/stabgan/openrouter-mcp-multimodal.svg?label=docker%20pulls%20%C2%B7%20all-time&color=2496ed&logo=docker&logoColor=white" alt="Docker Hub all-time pulls" /></a>
+  <a href="https://hub.docker.com/r/stabgan/openrouter-mcp-multimodal"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstabgan%2Fopenrouter-mcp-multimodal%2Fmetrics%2Fmetrics%2Fbadges%2Ftotal.json" alt="total downloads" /></a>
+</p>
+
+Live counters from the [`metrics` branch](https://github.com/stabgan/openrouter-mcp-multimodal/tree/metrics/metrics), snapshot **2026-12-17**:
+
+| Channel             |   All-time |           Last 30 days |
+| :------------------ | ---------: | ---------------------: |
+| npm                 |     23,726 |                  2,395 |
+| PyPI                |      8,990 |                    476 |
+| Docker Hub pulls    |     33,404 |                      — |
+| **Total downloads** | **66,120** | **2,871** (npm + PyPI) |
+
+**105 stars · 30 forks · 124 Docker tags · 31 npm versions · latest 6.1.0.** Daily collection is automated by [`.github/workflows/metrics.yml`](.github/workflows/metrics.yml); npm + PyPI daily series over the last 90 complete days (Sep 18–Dec 16) total **11,825** downloads.
 
 ## Development
 

@@ -57,7 +57,7 @@ Chat: `chat_completion`, `start_chat_completion`, `get_chat_completion_status` �
 
 | Command                        | What it runs                                                                                   |
 | :----------------------------- | :--------------------------------------------------------------------------------------------- |
-| `bun test` / `bun run test`    | Unit and property tests (`test/unit`, no network; 9 files / 149 tests)                         |
+| `bun test` / `bun run test`    | Unit and property tests (`test/unit`, no network; 10 files / 159 tests)                        |
 | `bun run test:compat`          | Build then official MCP client SDK + raw framing tests (`test/compat`, local mock, no network) |
 | `bun run bench`                | Startup, bundle-size and build-time guard                                                      |
 | `bun run test:e2e`             | Live E2E against real OpenRouter                                                               |
@@ -67,7 +67,7 @@ Chat: `chat_completion`, `start_chat_completion`, `get_chat_completion_status` �
 | `bun run test:smoke:uvx:local` | uvx launcher smoke                                                                             |
 | `bun run ci`                   | lint + format:check + typecheck + version:check + build + test + test:compat + bench           |
 
-Current: **9 test files, 149 tests** in `test/unit` plus **4 compatibility tests** in `test/compat` (network-free; `FakeOpenRouter` fails on unqueued requests). `scripts/bench.mjs` guards startup ≤80 ms, entry ≤64 KB, total bundle ≤400 KB and build ≤3 s. `scripts/live-smoke.mjs` is manual only and capped at $0.02.
+Current: **10 test files, 159 tests** in `test/unit` plus **4 compatibility tests** in `test/compat` (network-free; `FakeOpenRouter` fails on unqueued requests). `scripts/bench.mjs` guards startup ≤80 ms, entry ≤64 KB, total bundle ≤400 KB and build ≤3 s. `scripts/live-smoke.mjs` is manual only and capped at $0.02.
 
 ## Releasing (manual, tag-driven)
 

@@ -107,6 +107,7 @@ async function bootServer() {
       ...process.env,
       OPENROUTER_INPUT_DIR: process.cwd(),
       OPENROUTER_OUTPUT_DIR: OUTPUT_DIR,
+      OPENROUTER_SESSION_BUDGET_USD: process.env.OPENROUTER_SESSION_BUDGET_USD?.trim() || '5',
       OPENROUTER_LOG_LEVEL: process.env.OPENROUTER_LOG_LEVEL ?? 'info',
     },
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -236,9 +237,7 @@ try {
         'chat_completion',
         {
           model: candidate,
-          messages: [
-            { role: 'user', content: 'Reply with exactly the single word: pong' },
-          ],
+          messages: [{ role: 'user', content: 'Reply with exactly the single word: pong' }],
           max_tokens: 16,
         },
         30_000,
@@ -274,18 +273,15 @@ try {
       return r;
     }
     if (r._meta?.code !== 'INVALID_INPUT' && r._meta?.code !== 'UPSTREAM_REFUSED') {
-      throw new Error(`expected INVALID_INPUT/UPSTREAM_REFUSED or success, got code=${r._meta?.code}`);
+      throw new Error(
+        `expected INVALID_INPUT/UPSTREAM_REFUSED or success, got code=${r._meta?.code}`,
+      );
     }
     return r;
   });
 
   await run('search_models', async () => {
-    const r = await callTool(
-      client,
-      'search_models',
-      { input: ['video'], limit: 3 },
-      20_000,
-    );
+    const r = await callTool(client, 'search_models', { input: ['video'], limit: 3 }, 20_000);
     requireOk(r, 'search_models');
     const payload = readToolPayload(r);
     const models = Array.isArray(payload) ? payload : payload.models;
@@ -305,12 +301,7 @@ try {
   });
 
   await run('validate_model', async () => {
-    const r = await callTool(
-      client,
-      'validate_model',
-      { model: 'openai/gpt-4o' },
-      20_000,
-    );
+    const r = await callTool(client, 'validate_model', { model: 'openai/gpt-4o' }, 20_000);
     requireOk(r, 'validate_model');
     return r;
   });
@@ -417,6 +408,24 @@ try {
     return r;
   });
 
+  await run('generate_video_invalid_model', async () => {
+    const r = await callTool(
+      client,
+      'generate_video',
+      {
+        prompt: 'hello',
+        model: 'nonexistent/zz-fake-1',
+        wait: false,
+      },
+      30_000,
+    );
+    if (!r.isError) throw new Error('expected an error for nonexistent model');
+    if (r._meta?.code !== 'MODEL_NOT_FOUND' && r._meta?.code !== 'INVALID_INPUT') {
+      throw new Error(`expected MODEL_NOT_FOUND/INVALID_INPUT, got ${r._meta?.code}`);
+    }
+    return r;
+  });
+
   // generate_video is expensive (~$0.40/s for Veo). Submit a tiny 1-s job;
   // poll with a short deadline; expect either `completed` or
   // `JOB_STILL_RUNNING` — both are valid smoke outcomes.
@@ -434,24 +443,6 @@ try {
       },
       180_000,
     );
-    return r;
-  });
-
-  await run('generate_video_invalid_model', async () => {
-    const r = await callTool(
-      client,
-      'generate_video',
-      {
-        prompt: 'hello',
-        model: 'nonexistent/zz-fake-1',
-        wait: false,
-      },
-      30_000,
-    );
-    if (!r.isError) throw new Error('expected an error for nonexistent model');
-    if (r._meta?.code !== 'MODEL_NOT_FOUND' && r._meta?.code !== 'INVALID_INPUT') {
-      throw new Error(`expected MODEL_NOT_FOUND/INVALID_INPUT, got ${r._meta?.code}`);
-    }
     return r;
   });
 
@@ -481,9 +472,7 @@ try {
       60_000,
     );
     if (!r.isError || r._meta?.code !== 'UNSAFE_PATH') {
-      throw new Error(
-        `expected UNSAFE_PATH, got code=${r._meta?.code} (isError=${!!r.isError})`,
-      );
+      throw new Error(`expected UNSAFE_PATH, got code=${r._meta?.code} (isError=${!!r.isError})`);
     }
     return r;
   });
@@ -503,9 +492,7 @@ try {
       r._meta?.code !== 'UPSTREAM_REFUSED' &&
       r._meta?.code !== 'INVALID_INPUT'
     ) {
-      throw new Error(
-        `expected UNSAFE_PATH/UPSTREAM_REFUSED/INVALID_INPUT, got ${r._meta?.code}`,
-      );
+      throw new Error(`expected UNSAFE_PATH/UPSTREAM_REFUSED/INVALID_INPUT, got ${r._meta?.code}`);
     }
     return r;
   });

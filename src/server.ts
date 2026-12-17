@@ -42,11 +42,18 @@ function describe(error: z.ZodError): string {
 }
 
 function toResult(out: ToolOutput, cfg: Config): CallToolResult {
+  const limit = cfg.limits.resultTextChars;
+  const base = out.text === undefined ? JSON.stringify(out.data ?? {}, null, 2) : out.text;
+  const structured = out.data === undefined ? undefined : JSON.stringify(out.data);
+  const keepStructured = structured !== undefined && structured.length <= limit;
   const text =
-    out.text === undefined ? JSON.stringify(out.data ?? {}, null, 2) : capText(out.text, cfg);
+    capText(base, cfg) +
+    (structured !== undefined && !keepStructured
+      ? `\n\n[structured content omitted: ${structured.length} characters]`
+      : '');
   return {
     content: [{ type: 'text', text }, ...(out.blocks ?? [])],
-    ...(out.data && { structuredContent: out.data }),
+    ...(out.data !== undefined && keepStructured && { structuredContent: out.data }),
     ...(out.meta && { _meta: out.meta }),
   };
 }

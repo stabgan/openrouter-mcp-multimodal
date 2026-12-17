@@ -96,11 +96,16 @@ export async function deliverMany(
 }
 
 /** Cap text returned to the model, saying how much was cut. */
+const TRUNCATION_SUFFIX = /\n\n\[truncated: \d+ more characters\]$/;
+const STRUCTURED_SUFFIX = /\n\n\[structured content omitted: \d+ characters\]$/;
+
 export function capText(text: string, cfg: Config): string {
   const max = cfg.limits.resultTextChars;
-  return text.length > max
-    ? `${text.slice(0, max)}\n\n[truncated: ${text.length - max} more characters]`
-    : text;
+  if (text.length <= max) return text;
+  const marker = text.match(TRUNCATION_SUFFIX);
+  if (marker && text.length - marker[0].length === max) return text;
+  if (STRUCTURED_SUFFIX.test(text) && text.length <= max + 128) return text;
+  return `${text.slice(0, max)}\n\n[truncated: ${text.length - max} more characters]`;
 }
 
 /** Usage fields that are safe and useful to pass through as `_meta.usage`. */

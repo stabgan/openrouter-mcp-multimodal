@@ -48,6 +48,7 @@ export class JobStore {
   private readonly boot = Bun.randomUUIDv7();
   private readonly running = new Map<string, { record: JobRecord; abort: AbortController }>();
   private readonly finishing = new Set<string>();
+  private readonly writeQueues = new Map<string, Promise<void>>();
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private swept = false;
   private dirReady = false;
@@ -62,13 +63,29 @@ export class JobStore {
     return path.join(this.dir, `${id}.json`);
   }
 
-  private async write(record: JobRecord): Promise<void> {
+  private writeNow(record: JobRecord): Promise<void> {
     record.updated_at = new Date(this.now()).toISOString();
     if (!this.dirReady) {
-      await fs.mkdir(this.dir, { recursive: true, mode: 0o700 });
-      this.dirReady = true;
+      return fs.mkdir(this.dir, { recursive: true, mode: 0o700 }).then(() => {
+        this.dirReady = true;
+        return writeAtomic(this.file(record.id), JSON.stringify(record));
+      });
     }
-    await writeAtomic(this.file(record.id), JSON.stringify(record));
+    return writeAtomic(this.file(record.id), JSON.stringify(record));
+  }
+
+  /** Serialize writes per job so an older heartbeat snapshot cannot overwrite a final state. */
+  private write(record: JobRecord): Promise<void> {
+    const id = record.id;
+    const previous = this.writeQueues.get(id) ?? Promise.resolve();
+    const write = previous.catch(() => {}).then(() => this.writeNow(record));
+    this.writeQueues.set(id, write);
+    void write
+      .finally(() => {
+        if (this.writeQueues.get(id) === write) this.writeQueues.delete(id);
+      })
+      .catch(() => {});
+    return write;
   }
 
   /** Delete finished jobs older than the retention period. Runs once per process. */
@@ -111,9 +128,16 @@ export class JobStore {
       lease_until: this.now() + LEASE_MS,
       request,
     };
-    await this.write(record);
     const abort = new AbortController();
+    // The cap check and reservation are one synchronous step, before any await.
     this.running.set(record.id, { record, abort });
+    try {
+      await this.write(record);
+    } catch (err) {
+      this.running.delete(record.id);
+      this.stopHeartbeatIfIdle();
+      throw err;
+    }
     this.heartbeat ??= setInterval(() => void this.renew(), HEARTBEAT_MS);
     this.heartbeat.unref?.();
 
@@ -131,6 +155,13 @@ export class JobStore {
     return record;
   }
 
+  private stopHeartbeatIfIdle(): void {
+    if (this.running.size === 0 && this.heartbeat) {
+      clearInterval(this.heartbeat);
+      this.heartbeat = null;
+    }
+  }
+
   private async finish(record: JobRecord, patch: Partial<JobRecord>): Promise<void> {
     this.finishing.add(record.id);
     // Persist a final copy before making it visible in memory, so another process
@@ -144,10 +175,7 @@ export class JobStore {
       Object.assign(record, final);
       this.running.delete(record.id);
       this.finishing.delete(record.id);
-      if (this.running.size === 0 && this.heartbeat) {
-        clearInterval(this.heartbeat);
-        this.heartbeat = null;
-      }
+      this.stopHeartbeatIfIdle();
     }
   }
 
@@ -177,6 +205,25 @@ export class JobStore {
       record.state === 'running' &&
       !(typeof record.lease_until === 'number' && record.lease_until >= this.now())
     ) {
+      const latestFile = Bun.file(this.file(id));
+      if ((await latestFile.exists()) && latestFile.size <= MAX_FILE_BYTES) {
+        let latest: JobRecord | null = null;
+        try {
+          latest = parseJson(await latestFile.text()) as JobRecord;
+        } catch {
+          // A corrupt re-read leaves latest null and falls through to recovery.
+        }
+        if (
+          latest &&
+          latest.id === id &&
+          JOB_STATE_SET.has(latest.state) &&
+          (latest.state !== 'running' ||
+            latest.updated_at !== record.updated_at ||
+            latest.lease_until !== record.lease_until)
+        ) {
+          return latest;
+        }
+      }
       record.state = 'outcome_unknown';
       record.error = {
         code: ErrorCode.OUTCOME_UNKNOWN,

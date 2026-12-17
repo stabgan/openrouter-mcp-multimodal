@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ErrorCode, ToolError, sanitize } from '../errors.ts';
 import { defineTool, type Ctx, type ToolOutput } from '../registry.ts';
+import { capText } from '../results.ts';
 import {
   cacheHeaders,
   cacheOptions,
@@ -200,7 +201,20 @@ export const startChatCompletion = defineTool({
   async handler(args, ctx) {
     const job = await ctx.jobs.start(
       { tool: 'start_chat_completion', model: args.model ?? ctx.cfg.defaultModel },
-      (signal) => complete(args, ctx, signal),
+      async (signal) => {
+        const out = await complete(args, ctx, signal);
+        const max = ctx.cfg.limits.resultTextChars;
+        const text = out.text === undefined ? undefined : capText(out.text, ctx.cfg);
+        const dataJson = out.data === undefined ? undefined : JSON.stringify(out.data);
+        // Bound the whole persisted result, not only its text, so the job file
+        // stays under JobStore's read cap and the paid result remains retrievable.
+        if (dataJson !== undefined && dataJson.length > max) {
+          const { data: _data, ...rest } = out;
+          const marker = `[structured content omitted: ${dataJson.length} characters]`;
+          return { ...rest, text: text ? `${text}\n\n${marker}` : marker };
+        }
+        return { ...out, ...(text !== undefined && { text }) };
+      },
     );
     return {
       text: `Started job ${job.id}. Poll get_chat_completion_status with this job_id.`,
