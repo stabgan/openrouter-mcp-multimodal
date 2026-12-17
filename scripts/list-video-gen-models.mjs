@@ -1,5 +1,4 @@
-#!/usr/bin/env node
-import 'dotenv/config';
+#!/usr/bin/env bun
 
 const res = await fetch('https://openrouter.ai/api/v1/videos/models', {
   headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}` },

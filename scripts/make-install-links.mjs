@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Generate canonical one-click MCP install URLs for Kiro, Cursor, and
  * VS Code. Uses HTTPS redirector endpoints only — custom protocols
@@ -19,8 +19,8 @@ const NAME = 'openrouter';
 // Base server config (no name — that goes in the URL).
 const CONFIG = {
   type: 'stdio',
-  command: 'npx',
-  args: ['-y', '@stabgan/openrouter-mcp-multimodal'],
+  command: 'bunx',
+  args: ['@stabgan/openrouter-mcp-multimodal'],
   env: { OPENROUTER_API_KEY: 'sk-or-v1-...' },
 };
 

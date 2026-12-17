@@ -2,9 +2,9 @@
 
 <!-- mcp-name: io.github.stabgan/openrouter-multimodal -->
 
-Python **uvx / pip** launcher for the Node.js MCP server [`@stabgan/openrouter-mcp-multimodal`](https://www.npmjs.com/package/@stabgan/openrouter-mcp-multimodal).
+Python **uvx / pip** launcher for the Bun-based MCP server [`@stabgan/openrouter-mcp-multimodal`](https://www.npmjs.com/package/@stabgan/openrouter-mcp-multimodal).
 
-This package does not reimplement the server — it execs `npx -y @stabgan/openrouter-mcp-multimodal` so Python-first workflows can use the same `uvx` pattern as native Python MCP servers. **Node.js 22+** (with `npx` on `PATH`) is required.
+This package does not reimplement the server. It execs `bunx @stabgan/openrouter-mcp-multimodal@<launcher version>`, so Python-first workflows can use the same `uvx` pattern as native Python MCP servers. **[Bun](https://bun.sh) 1.4+** (with `bunx` on `PATH`) is required; Node.js is not.
 
 ## Run
 
@@ -13,21 +13,22 @@ export OPENROUTER_API_KEY=sk-or-v1-...
 uvx mcp-server-openrouter-multimodal
 ```
 
-Pin the npm release:
+The launcher pins the npm release to its own version, so `uvx mcp-server-openrouter-multimodal==6.0.0` runs server 6.0.0. Override it:
 
 ```bash
-export OPENROUTER_MCP_NPM_VERSION=5.1.3
-uvx mcp-server-openrouter-multimodal
+export OPENROUTER_MCP_NPM_VERSION=6.0.0   # a different npm release
+export OPENROUTER_MCP_NPM_SPEC=./stabgan-openrouter-mcp-multimodal-6.0.0.tgz   # a local `bun pm pack` tarball (dev/testing)
 ```
 
-Optional env vars:
+`OPENROUTER_MCP_NPM_SPEC` wins over `OPENROUTER_MCP_NPM_VERSION`.
 
-- `OPENROUTER_MCP_NPM_VERSION` — pin the underlying npm package version
-- `OPENROUTER_MCP_NPM_SPEC` — path to a local `.tgz` from `npm pack` (dev/testing)
+### Working directory
+
+`bunx` runs from the system temp directory so its install cache stays out of your project. Because of that, the launcher sets `OPENROUTER_OUTPUT_DIR` and `OPENROUTER_INPUT_DIR` to the directory you started it in, unless you already set them. Relative `save_path` and input paths therefore resolve where you are.
 
 ### stdio / first-run note
 
-The launcher execs `npx`, which downloads the npm package on first run. npm install progress goes to **stderr**, not stdout; the MCP JSON-RPC stream uses the child process stdout. In testing, a cold-cache `npx -y @stabgan/openrouter-mcp-multimodal` produced zero stdout bytes before the server started. If your client misroutes stderr into the protocol stream, set `NPM_CONFIG_LOGLEVEL=silent` in the MCP server env block.
+`bunx` downloads the npm package on first run. Install progress goes to **stderr**, not stdout; the MCP JSON-RPC stream uses the child process stdout. If your client misroutes stderr into the protocol stream, run `bunx` once by hand to warm the cache.
 
 ## MCP client config
 

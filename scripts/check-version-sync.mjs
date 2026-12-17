@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -7,7 +7,6 @@ function read(relPath) {
 }
 
 const { version: pkgVersion } = JSON.parse(read('../package.json'));
-const lock = JSON.parse(read('../package-lock.json'));
 const manifest = JSON.parse(read('../.release-please-manifest.json'));
 const versionTs = read('../src/version.ts');
 const serverJson = JSON.parse(read('../server.json'));
@@ -24,24 +23,15 @@ const pinnedDocs = [
 
 const errors = [];
 
-if (lock.version !== pkgVersion) {
-  errors.push(`package-lock.json version=${lock.version} (expected ${pkgVersion})`);
-}
-if (lock.packages?.['']?.version !== pkgVersion) {
-  errors.push(
-    `package-lock.json packages[''].version=${lock.packages?.['']?.version} (expected ${pkgVersion})`,
-  );
-}
-
 if (manifest['.'] !== pkgVersion) {
   errors.push(`.release-please-manifest.json .=${manifest['.']} (expected ${pkgVersion})`);
 }
 
-const tsMatch = versionTs.match(/SERVER_VERSION\s*=\s*['"]([^'"]+)['"]/);
+const tsMatch = versionTs.match(/\bVERSION\s*=\s*['"]([^'"]+)['"]/);
 if (!tsMatch) {
-  errors.push('src/version.ts: could not parse SERVER_VERSION');
+  errors.push('src/version.ts: could not parse VERSION');
 } else if (tsMatch[1] !== pkgVersion) {
-  errors.push(`src/version.ts SERVER_VERSION=${tsMatch[1]} (expected ${pkgVersion})`);
+  errors.push(`src/version.ts VERSION=${tsMatch[1]} (expected ${pkgVersion})`);
 }
 
 if (serverJson.version !== pkgVersion) {

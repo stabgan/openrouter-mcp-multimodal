@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Build an MCPB manifest.json for .mcpb-build/ from the tool names +
  * descriptions + inputSchema dumped by scripts/dump-tools.mjs.
@@ -38,9 +38,9 @@ const manifest = {
   name: 'openrouter-mcp-multimodal',
   display_name: 'OpenRouter MCP Multimodal',
   version: pkg.version,
-  description: 'Chat with 300+ LLMs via OpenRouter. 21 tools: analyze and generate images, audio, and video. Embeddings, reranking, structured decisions, TTS/STT from MCP.',
+  description: 'Chat with 700+ models via OpenRouter. 19 tools: analyze and generate images, audio, and video. Embeddings, reranking, structured decisions, TTS/STT from MCP.',
   long_description:
-    'All-in-one MCP server for OpenRouter. 21 tools covering chat with 300+ LLMs (Claude, Gemini, GPT, Llama, Qwen, Grok), ' +
+    'All-in-one MCP server for OpenRouter on Bun. 19 tools covering chat with 700+ models (Claude, Gemini, GPT, Llama, Qwen, Grok), ' +
     'analyze images/audio/video, generate images (chat + dedicated API), speech (TTS/STT with Deepgram, ElevenLabs, OpenAI), ' +
     'music, and video (Veo 3.1, Kling v3.0, Seedance 2.5, Wan 2.7). Vector embeddings (37+ models), document reranking, ' +
     'structured decisions (System One models), async completions, response caching, provider routing, web search, ' +
@@ -54,7 +54,7 @@ const manifest = {
     type: 'node',
     entry_point: 'server/index.js',
     mcp_config: {
-      command: 'node',
+      command: 'bun',
       args: ['${__dirname}/server/index.js'],
       env: {
         OPENROUTER_API_KEY: '${user_config.openrouter_api_key}',
@@ -102,7 +102,7 @@ const manifest = {
   license: 'Apache-2.0',
   compatibility: {
     platforms: ['darwin', 'win32', 'linux'],
-    runtimes: { node: '>=22.0.0' },
+    runtimes: { bun: '>=1.4.0' },
   },
 };
 

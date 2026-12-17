@@ -1,10 +1,10 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const version = process.argv[2]?.trim();
 if (!version) {
-  console.error('Usage: node scripts/changelog-section.mjs <semver>');
+  console.error('Usage: bun scripts/changelog-section.mjs <semver>');
   process.exit(1);
 }
 

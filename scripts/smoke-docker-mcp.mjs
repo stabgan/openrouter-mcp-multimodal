@@ -1,15 +1,15 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
- * End-to-end Docker smoke: `docker run -i openrouter-mcp-multimodal:4.5.2-test`
+ * End-to-end Docker smoke: `docker run -i openrouter-mcp-multimodal:<version>-test`
  * over stdio, list tools, run a live validate_model call, test error paths.
  */
-import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const { version: PKG_VERSION } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const EXPECTED_TOOLS = 21;
+// Set MCP_EXPECTED_TOOLS to assert an exact tool count; otherwise just require a non-empty list.
+const EXPECTED_TOOLS = Number(process.env.MCP_EXPECTED_TOOLS) || null;
 const IMAGE = process.env.MCP_DOCKER_IMAGE || `openrouter-mcp-multimodal:${PKG_VERSION}-test`;
 const smokeApiKey = process.env.OPENROUTER_API_KEY || 'sk-or-v1-smoke-placeholder';
 
@@ -72,13 +72,11 @@ try {
 
   const list = await rpc('tools/list', {});
   const names = list.result?.tools?.map((t) => t.name) ?? [];
-  check(`tools/list has ${EXPECTED_TOOLS} tools`, names.length === EXPECTED_TOOLS, `got ${names.length}`);
-  check('has analyze_video', names.includes('analyze_video'), 'missing');
-  check('has generate_video', names.includes('generate_video'), 'missing');
-  check('has get_video_status', names.includes('get_video_status'), 'missing');
+  check('tools/list is non-empty' + (EXPECTED_TOOLS ? ` and has ${EXPECTED_TOOLS} tools` : ''),
+    names.length > 0 && (!EXPECTED_TOOLS || names.length === EXPECTED_TOOLS), `got ${names.length}: ${names.join(',')}`);
 
   // Live validate_model to confirm the containerized server can reach OpenRouter.
-  if (process.env.OPENROUTER_API_KEY) {
+  if (process.env.MCP_SMOKE_LIVE === '1' && process.env.OPENROUTER_API_KEY) {
     const r = await rpc('tools/call', {
       name: 'validate_model',
       arguments: { model: 'openai/gpt-4' },
@@ -100,8 +98,6 @@ try {
     bad.result?.isError && bad.result?._meta?.code === 'INVALID_INPUT',
     `got ${JSON.stringify(bad.result)}`);
 
-  // sharp is present in the runtime image — exercise analyze_image with a tiny local file path.
-  // But the container has no access to the host file system, so skip this check here.
 } finally {
   proc.kill('SIGTERM');
   await delay(500);

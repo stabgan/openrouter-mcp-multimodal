@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Dumps the exact tool schemas our server advertises via tools/list,
  * so they can be embedded in the MCPB manifest for Smithery's scoring.
@@ -6,7 +6,7 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
-const proc = spawn('node', ['dist/index.js'], {
+const proc = spawn('bun', ['dist/index.js'], {
   stdio: ['pipe', 'pipe', 'pipe'],
   env: { ...process.env, OPENROUTER_API_KEY: 'dummy' },
 });

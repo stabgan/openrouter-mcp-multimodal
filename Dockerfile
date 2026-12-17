@@ -1,20 +1,16 @@
 # Both FROM lines must pin the same digest; Dependabot cannot update an ARG-defined base image.
-FROM node:26-alpine@sha256:143494b1da2945f061539253adc65e4f1569ddf07da2d384c022c791a9d90a4a AS builder
+# TODO(maintainer): append @sha256:<digest> to both tags (docker buildx imagetools inspect oven/bun:1.4-alpine).
+FROM oven/bun:1.4-alpine AS builder
 WORKDIR /app
 
-RUN apk add --no-cache g++ make python3 vips-dev
-
-COPY package*.json ./
-RUN npm ci
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 
 COPY tsconfig.json ./
 COPY src/ ./src/
-RUN npx tsc
-RUN npm prune --omit=dev
+RUN bun run build
 
-FROM node:26-alpine@sha256:143494b1da2945f061539253adc65e4f1569ddf07da2d384c022c791a9d90a4a
-WORKDIR /app
-
+FROM oven/bun:1.4-alpine
 ARG IMAGE_VERSION=dev
 
 # io.modelcontextprotocol.server.name MUST match server.json `name` for MCP Registry verification.
@@ -25,16 +21,15 @@ LABEL io.modelcontextprotocol.server.name="io.github.stabgan/openrouter-multimod
       org.opencontainers.image.title="openrouter-mcp-multimodal" \
       org.opencontainers.image.version="${IMAGE_VERSION}"
 
-RUN apk add --no-cache vips
-
+# /app is the app user's home and the server's working directory, so generated files can be written there.
 RUN addgroup -S app && adduser -S -G app -h /app app
+WORKDIR /app
 
-COPY --from=builder --chown=app:app /app/node_modules ./node_modules
-COPY --from=builder --chown=app:app /app/dist ./dist
+COPY --from=builder --chown=app:app /app/dist/index.js ./dist/index.js
 COPY --chown=app:app package.json ./
 
 USER app
 
 ENV NODE_ENV=production
 # Exec form: no shell wrapper; stdout stays clean for MCP stdio JSON-RPC.
-CMD ["node", "dist/index.js"]
+CMD ["bun", "dist/index.js"]
