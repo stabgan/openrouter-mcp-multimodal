@@ -25,7 +25,10 @@
     "test:smoke:docker": "bun scripts/smoke-docker-mcp.mjs",
     "test:smoke:uvx:local": "bun run build && bun pm pack && MCP_UVX_LOCAL=1 bun scripts/smoke-uvx-mcp.mjs",
     "version:check": "bun scripts/check-version-sync.mjs",
-    "ci": "bun run lint && bun run format:check && bun run typecheck && bun run version:check && bun run build && bun run test"
+    "ci": "bun run lint && bun run format:check && bun run typecheck && bun run version:check && bun run build && bun run test && bun run test:compat && bun run bench",
+    "test:compat": "bun run build && bun test test/compat",
+    "bench": "bun scripts/bench.mjs",
+    "test:live": "bun run build && bun scripts/live-smoke.mjs"
   },
   "keywords": [
     "mcp",
@@ -61,6 +64,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@types/bun": "^1.3.0",
     "eslint": "^10.9.1",
     "eslint-config-prettier": "^10.1.8",

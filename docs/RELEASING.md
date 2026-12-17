@@ -2,15 +2,15 @@
 
 Manual, tag-driven releases. Every release lands on all channels from one commit and tag:
 
-| Channel | Artifact | Example |
-| :--- | :--- | :--- |
-| **npm** | `@stabgan/openrouter-mcp-multimodal` | `bunx @stabgan/openrouter-mcp-multimodal@6.1.0` |
-| **PyPI** | `mcp-server-openrouter-multimodal` | `uvx mcp-server-openrouter-multimodal` |
-| **Docker Hub** | `stabgan/openrouter-mcp-multimodal` | `docker run -i stabgan/openrouter-mcp-multimodal:6.1.0` |
-| **GHCR** | `ghcr.io/stabgan/openrouter-mcp-multimodal` | same tag |
-| **GitHub** | tag `vX.Y.Z` + Release | notes from `CHANGELOG.md` |
+| Channel        | Artifact                                    | Example                                                 |
+| :------------- | :------------------------------------------ | :------------------------------------------------------ |
+| **npm**        | `@stabgan/openrouter-mcp-multimodal`        | `bunx @stabgan/openrouter-mcp-multimodal@6.1.0`         |
+| **PyPI**       | `mcp-server-openrouter-multimodal`          | `uvx mcp-server-openrouter-multimodal`                  |
+| **Docker Hub** | `stabgan/openrouter-mcp-multimodal`         | `docker run -i stabgan/openrouter-mcp-multimodal:6.1.0` |
+| **GHCR**       | `ghcr.io/stabgan/openrouter-mcp-multimodal` | same tag                                                |
+| **GitHub**     | tag `vX.Y.Z` + Release                      | notes from `CHANGELOG.md`                               |
 
-Pushing to `main` runs CI only; it does **not** publish. A `v*` tag push triggers [`.github/workflows/publish.yml`](../.github/workflows/publish.yml), which verifies the tag matches `package.json`, runs `bun run ci` once, builds `dist/` once, then publishes every channel.
+Pushing to `main` runs CI only; it does **not** publish. A `v*` tag push triggers [`.github/workflows/publish.yml`](../.github/workflows/publish.yml), which verifies the tag matches `package.json`, runs `bun run ci` once, builds `dist/` once, then publishes every channel with supply-chain attestations.
 
 ## Release steps
 
@@ -19,15 +19,20 @@ Pushing to `main` runs CI only; it does **not** publish. A `v*` tag push trigger
    - `src/version.ts` (`VERSION`)
    - `python/pyproject.toml` and `python/mcp_server_openrouter_multimodal/__init__.py`
    - `server.json` (top-level, package versions, OCI identifier tag)
-   - `CHANGELOG.md` — add a `## [X.Y.Z] — YYYY-MM-DD` section at the top
+   - `CHANGELOG.md` — replace `## [Unreleased]` with `## [X.Y.Z] — YYYY-MM-DD` and open a fresh `## [Unreleased]` section above it
    - `README.md`, `python/README.md`, `.env.example` — pinned version examples
 2. **Verify:**
    ```bash
    bun run version:check
-   bun run ci
+   bun run ci          # includes unit/property, official MCP compat, benchmark guard
    bun run test:smoke:npm
    bun run test:smoke:uvx:local
    ```
+   Optional live smoke (manual only, free model, max $0.02 session budget, 32 tokens):
+   ```bash
+   OPENROUTER_API_KEY=... OPENROUTER_SMOKE_BUDGET_USD=0.02 bun run test:live
+   ```
+   Or dispatch [`.github/workflows/live-smoke.yml`](../.github/workflows/live-smoke.yml) with `confirm_spend=true`.
 3. **Commit and tag:**
    ```bash
    git add package.json src/version.ts python/pyproject.toml python/mcp_server_openrouter_multimodal/__init__.py \
@@ -42,18 +47,51 @@ Pushing to `main` runs CI only; it does **not** publish. A `v*` tag push trigger
    gh run watch --exit-status
    npm view @stabgan/openrouter-mcp-multimodal version
    curl -s https://pypi.org/pypi/mcp-server-openrouter-multimodal/json | jq -r .info.version
-   gh release view vX.Y.Z --json name,isLatest,url
+   gh release view vX.Y.Z --json name,tagName,url,body
    ```
    Confirm Docker Hub and GHCR have the `vX.Y.Z` tag and run the Docker smoke against the published image.
+5. **Supply-chain checks** (also attached to the Release body):
+   - npm: OIDC trusted publishing with `npm publish --provenance`.
+   - PyPI: Trusted Publishing with PEP 740 attestations (`attestations: true`) and wheel/sdist release assets.
+   - Docker: `provenance: mode=max`, `sbom: true`, and keyless `cosign sign` on the multi-arch manifest list digest.
+   - `supply-chain` job: CycloneDX SBOM (`sbom.cdx.json`) and build-provenance attestations for `dist/**` and `pypi-dist/*`.
+   - The release body lists both image reference digests and the cosign verification command.
 
 ## Workflows and secrets
 
-| Workflow | Trigger | Purpose |
-| :--- | :--- | :--- |
-| [`ci.yml`](../.github/workflows/ci.yml) | PR + push `main` | Version sync, lint, format, typecheck, build; Linux Bun 1.4.0/1.4.5 + macOS tests; Docker build/smoke |
-| [`publish.yml`](../.github/workflows/publish.yml) | tag `v*` or dispatch | Tag/version verify, full CI, npm OIDC, PyPI trusted publishing, multi-arch Docker Hub/GHCR, GitHub Release |
+| Workflow                                                | Trigger                                             | Purpose                                                                                                                                                                                      |
+| :------------------------------------------------------ | :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`ci.yml`](../.github/workflows/ci.yml)                 | PR + push `main`                                    | Version sync, lint, format, typecheck, build, official MCP compat, benchmark guard; Linux Bun 1.4.0/1.4.5 + macOS unit/property tests; Docker build/smoke                                    |
+| [`publish.yml`](../.github/workflows/publish.yml)       | tag `v*` or dispatch                                | Tag/version verify, full CI, npm OIDC provenance, PyPI Trusted Publishing + PEP 740, multi-arch Docker Hub/GHCR + provenance/SBOM + cosign, build provenance, CycloneDX SBOM, GitHub Release |
+| [`live-smoke.yml`](../.github/workflows/live-smoke.yml) | manual dispatch on `main` with `confirm_spend=true` | One free-model live chat call under a $0.02 session budget and 32-token cap                                                                                                                  |
 
-Repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (Docker push); npm uses GitHub OIDC trusted publishing; PyPI uses Trusted Publishing (register owner `stabgan`, repo `openrouter-mcp-multimodal`, workflow `publish.yml`). `OPENROUTER_API_KEY` is optional for manual live tests.
+Repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (Docker push); `OPENROUTER_API_KEY` for the optional live smoke only. npm uses GitHub OIDC trusted publishing; PyPI uses Trusted Publishing (register owner `stabgan`, repo `openrouter-mcp-multimodal`, workflow `publish.yml`).
+
+## Verification and published digests
+
+The `v6.1.0` linux/amd64 + linux/arm64 image index digest is
+`sha256:72f233a1cfbf0412f7fb9c972ac2f18d0b7b2ed357537149521a900301af0bf1`
+on both `stabgan/openrouter-mcp-multimodal` (Docker Hub) and `ghcr.io/stabgan/openrouter-mcp-multimodal` (GHCR). New releases print fresh digests in their GitHub Release body.
+
+```bash
+# Image digest, signature, provenance and SBOM attestations
+docker buildx imagetools inspect stabgan/openrouter-mcp-multimodal:6.1.0
+IDENTITY='^https://github\.com/stabgan/openrouter-mcp-multimodal/\.github/workflows/publish\.yml@refs/tags/v.*$'
+cosign verify --certificate-identity-regexp "$IDENTITY" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  stabgan/openrouter-mcp-multimodal@sha256:72f233a1cfbf0412f7fb9c972ac2f18d0b7b2ed357537149521a900301af0bf1
+cosign verify --certificate-identity-regexp "$IDENTITY" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/stabgan/openrouter-mcp-multimodal@sha256:72f233a1cfbf0412f7fb9c972ac2f18d0b7b2ed357537149521a900301af0bf1
+
+# Build provenance for dist and Python distributions (downloaded release artifacts)
+gh attestation verify dist/index.js --repo stabgan/openrouter-mcp-multimodal
+gh attestation verify mcp_server_openrouter_multimodal-*.whl --repo stabgan/openrouter-mcp-multimodal
+```
+
+Docker base images (`oven/bun:1.4-alpine`) are pinned to the digest above in both build stages.
+
+Performance guard (`scripts/bench.mjs`, part of `bun run ci`): median startup initialize + `tools/list` ≤80 ms, entry bundle ≤64 KB, total bundle ≤400 KB, build ≤3 s. Raise a bound only with a deliberate performance decision; override for local experiments with `BENCH_MAX_*` env vars.
 
 ## Version check
 

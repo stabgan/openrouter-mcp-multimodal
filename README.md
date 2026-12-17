@@ -44,28 +44,28 @@ Pin a release with `@stabgan/openrouter-mcp-multimodal@6.1.0`. Client config pat
 
 ## Install
 
-| Method | Requirements | Command |
-| :--- | :--- | :--- |
-| **bunx** (recommended) | Bun 1.4+ | `bunx @stabgan/openrouter-mcp-multimodal` (pin `@6.1.0`) |
-| **bun global** | Bun 1.4+ | `bun add -g @stabgan/openrouter-mcp-multimodal`, then `openrouter-multimodal` |
-| **uvx / pipx** | Python 3.10+ and Bun 1.4+ | `uvx mcp-server-openrouter-multimodal` (pin `OPENROUTER_MCP_NPM_VERSION=6.1.0`) |
-| **Docker Hub** | Docker | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:6.1.0` |
-| **GHCR** | Docker | `ghcr.io/stabgan/openrouter-mcp-multimodal:6.1.0` |
-| **Local clone** | Bun 1.4+ | `bun install && bun run build`, then `"command": "bun", "args": ["/path/to/dist/index.js"]` |
-| **MCP Registry** | npm or OCI | `io.github.stabgan/openrouter-multimodal` |
+| Method                 | Requirements              | Command                                                                                     |
+| :--------------------- | :------------------------ | :------------------------------------------------------------------------------------------ |
+| **bunx** (recommended) | Bun 1.4+                  | `bunx @stabgan/openrouter-mcp-multimodal` (pin `@6.1.0`)                                    |
+| **bun global**         | Bun 1.4+                  | `bun add -g @stabgan/openrouter-mcp-multimodal`, then `openrouter-multimodal`               |
+| **uvx / pipx**         | Python 3.10+ and Bun 1.4+ | `uvx mcp-server-openrouter-multimodal` (pin `OPENROUTER_MCP_NPM_VERSION=6.1.0`)             |
+| **Docker Hub**         | Docker                    | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:6.1.0`      |
+| **GHCR**               | Docker                    | `ghcr.io/stabgan/openrouter-mcp-multimodal:6.1.0`                                           |
+| **Local clone**        | Bun 1.4+                  | `bun install && bun run build`, then `"command": "bun", "args": ["/path/to/dist/index.js"]` |
+| **MCP Registry**       | npm or OCI                | `io.github.stabgan/openrouter-multimodal`                                                   |
 
 The uvx launcher pins the npm package to its own version and sets `OPENROUTER_OUTPUT_DIR` / `OPENROUTER_INPUT_DIR` to the caller directory when unset. For Docker, keep `-i` (interactive stdio) and avoid `-t` (a TTY can corrupt MCP framing).
 
 ## Tools (19 listed + 3 hidden aliases)
 
-| Category | Tools |
-| :--- | :--- |
-| **Chat** | `chat_completion`, `start_chat_completion`, `get_chat_completion_status` |
-| **Vision** | `analyze_image`, `generate_image` |
-| **Audio** | `analyze_audio`, `generate_audio`, `speech_to_text` |
-| **Video** | `analyze_video`, `generate_video`, `get_video_status` |
-| **Catalog** | `search_models`, `get_model_info`, `validate_model`, `get_generation`, `health_check` |
-| **Retrieval** | `embed_text`, `rerank_documents`, `decide` |
+| Category      | Tools                                                                                 |
+| :------------ | :------------------------------------------------------------------------------------ |
+| **Chat**      | `chat_completion`, `start_chat_completion`, `get_chat_completion_status`              |
+| **Vision**    | `analyze_image`, `generate_image`                                                     |
+| **Audio**     | `analyze_audio`, `generate_audio`, `speech_to_text`                                   |
+| **Video**     | `analyze_video`, `generate_video`, `get_video_status`                                 |
+| **Catalog**   | `search_models`, `get_model_info`, `validate_model`, `get_generation`, `health_check` |
+| **Retrieval** | `embed_text`, `rerank_documents`, `decide`                                            |
 
 Hidden aliases stay callable without using context tokens: `generate_image_dedicated` → `generate_image`, `text_to_speech` → `generate_audio`, `generate_video_from_image` → `generate_video`. Every tool accepts a JSON Schema derived from its zod input, with bounded strings and arrays. Images, audio and video accept sandboxed paths, URLs or data URLs; generated media uses `save_path`.
 
@@ -81,18 +81,18 @@ Failures return `{ isError: true, _meta: { code, … } }` with hints such as `re
 
 ## Configuration
 
-| Variable | Default | Purpose |
-| :--- | :--- | :--- |
-| `OPENROUTER_API_KEY` | required | OpenRouter API key |
-| `OPENROUTER_DEFAULT_MODEL` | `openrouter/free` | Default chat/analyze model (`DEFAULT_MODEL` alias) |
-| `OPENROUTER_OUTPUT_DIR` | `cwd` | Sandbox root for writes and fallback reads |
-| `OPENROUTER_INPUT_DIR` | `OUTPUT_DIR` | Sandbox root for local file reads |
-| `OPENROUTER_STATE_DIR` | per-user state dir | Async job state |
-| `OPENROUTER_ALLOW_UNSAFE_PATHS` | unset | `1` disables path sandboxes (process env only) |
-| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | Upstream API root (process env only) |
-| `OPENROUTER_SESSION_BUDGET_USD` | `0` | Refuse paid calls past this session spend (0 disables) |
-| `OPENROUTER_MAX_TOKENS` | unset | Default chat completion token cap |
-| `OPENROUTER_LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug` |
+| Variable                        | Default                        | Purpose                                                |
+| :------------------------------ | :----------------------------- | :----------------------------------------------------- |
+| `OPENROUTER_API_KEY`            | required                       | OpenRouter API key                                     |
+| `OPENROUTER_DEFAULT_MODEL`      | `openrouter/free`              | Default chat/analyze model (`DEFAULT_MODEL` alias)     |
+| `OPENROUTER_OUTPUT_DIR`         | `cwd`                          | Sandbox root for writes and fallback reads             |
+| `OPENROUTER_INPUT_DIR`          | `OUTPUT_DIR`                   | Sandbox root for local file reads                      |
+| `OPENROUTER_STATE_DIR`          | per-user state dir             | Async job state                                        |
+| `OPENROUTER_ALLOW_UNSAFE_PATHS` | unset                          | `1` disables path sandboxes (process env only)         |
+| `OPENROUTER_BASE_URL`           | `https://openrouter.ai/api/v1` | Upstream API root (process env only)                   |
+| `OPENROUTER_SESSION_BUDGET_USD` | `0`                            | Refuse paid calls past this session spend (0 disables) |
+| `OPENROUTER_MAX_TOKENS`         | unset                          | Default chat completion token cap                      |
+| `OPENROUTER_LOG_LEVEL`          | `info`                         | `error`, `warn`, `info`, `debug`                       |
 
 See [`.env.example`](./.env.example) for input/output caps, image quality, video polling, provider routing defaults and uvx overrides. Bun auto-loads `.env`, but only `OPENROUTER_API_KEY`, default model names and `OPENROUTER_LOG_LEVEL` may come from a dotenv file; sandbox roots, endpoint settings and limits are read only from the real process environment.
 
@@ -106,12 +106,27 @@ See [`.env.example`](./.env.example) for input/output caps, image quality, video
 
 Published advisories: [GHSA-3q7p-736f-x44v](https://github.com/stabgan/openrouter-mcp-multimodal/security/advisories/GHSA-3q7p-736f-x44v) (fixed in 4.5.2) and [GHSA-cc4g-q6g3-6549](https://github.com/stabgan/openrouter-mcp-multimodal/security/advisories/GHSA-cc4g-q6g3-6549) (fixed in 4.7.0). Report privately via [SECURITY.md](./SECURITY.md).
 
+## Supply chain
+
+- **npm:** OIDC trusted publishing with `--provenance` attestations.
+- **PyPI:** Trusted Publishing with PEP 740 attestations and attached wheel/sdist in the GitHub Release.
+- **Docker:** build provenance and SBOM attestations, plus keyless cosign signatures on the multi-arch index.
+- **Release assets:** build provenance attestations for `dist/` and Python distributions, and a CycloneDX repository SBOM (`sbom.cdx.json`).
+- **v6.1.0 image digest (Docker Hub and GHCR, linux/amd64 + linux/arm64):** `sha256:72f233a1cfbf0412f7fb9c972ac2f18d0b7b2ed357537149521a900301af0bf1`.
+
+```bash
+cosign verify stabgan/openrouter-mcp-multimodal@sha256:72f233a1cfbf0412f7fb9c972ac2f18d0b7b2ed357537149521a900301af0bf1
+gh attestation verify dist/index.js --repo stabgan/openrouter-mcp-multimodal
+```
+
+Release workflow: [`publish.yml`](.github/workflows/publish.yml); details: [`docs/RELEASING.md`](docs/RELEASING.md). Optional live smoke: [`.github/workflows/live-smoke.yml`](.github/workflows/live-smoke.yml) (manual dispatch, free model only, $0.02 cap, 32 tokens).
+
 ## Performance & design
 
 - **~17 ms** median initialize + `tools/list` (from ~47 ms before 6.1): minimal newline-delimited JSON-RPC stdio transport, schema list precomputed at build time, and lazy loading of tools and runtime on the first tool call.
 - **Split Bun bundle**: 56 KB entry plus lazy chunks, no runtime dependencies; `bun run build` takes ~11 ms. Docker uses `oven/bun:1.4-alpine`, non-root.
 - **Catalog**: disk-backed model cache with stale-while-revalidate loads in ~1 ms warm instead of a network `/models` round trip.
-- **Testing**: 140 network-free tests in 8 files (`bun test test/unit`), plus smoke and live E2E scripts.
+- **Verification**: 149 network-free unit/property tests in 9 files, 4 official MCP client compatibility tests, a benchmark guard, smoke tests and an opt-in live smoke.
 
 ## Development
 
@@ -123,16 +138,19 @@ cp .env.example .env       # add OPENROUTER_API_KEY for live checks
 bun run build
 ```
 
-| Command | What it runs |
-| :--- | :--- |
-| `bun run ci` | lint, format check, typecheck, version sync, build, unit tests |
-| `bun test` | Unit tests only (fast, no network) |
-| `bun run typecheck` | `tsc --noEmit` |
-| `bun run version:check` | Version sync across manifests and pinned docs |
-| `bun run test:smoke:npm` | Build → `bun pm pack` → install → stdio smoke |
-| `bun run test:smoke:docker` | Docker image stdio smoke |
-| `bun run test:smoke:uvx:local` | Python launcher + local tarball |
-| `bun run test:e2e` | Live E2E against OpenRouter (may spend credit) |
+| Command                        | What it runs                                                                                                      |
+| :----------------------------- | :---------------------------------------------------------------------------------------------------------------- |
+| `bun run ci`                   | lint, format check, typecheck, version sync, build, unit/property tests, MCP compatibility tests, benchmark guard |
+| `bun test`                     | Unit tests only (fast, no network)                                                                                |
+| `bun run typecheck`            | `tsc --noEmit`                                                                                                    |
+| `bun run version:check`        | Version sync across manifests and pinned docs                                                                     |
+| `bun run test:smoke:npm`       | Build → `bun pm pack` → install → stdio smoke                                                                     |
+| `bun run test:smoke:docker`    | Docker image stdio smoke                                                                                          |
+| `bun run test:smoke:uvx:local` | Python launcher + local tarball                                                                                   |
+| `bun run test:compat`          | Build then official MCP client + raw framing compatibility tests (local mock, no network)                         |
+| `bun run bench`                | Startup, bundle-size and build-time regression guard                                                              |
+| `bun run test:e2e`             | Live E2E against OpenRouter (may spend credit)                                                                    |
+| `bun run test:live`            | Opt-in one-call live smoke: free model, max $0.02 session budget, 32 output tokens                                |
 
 ## Releasing
 
