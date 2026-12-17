@@ -7,5 +7,5 @@ Each daily run appends:
 - `metrics/history.csv` — one rolling row per UTC day
 
 Sources: npm registry + downloads API, PyPI + pypistats, Docker Hub, GitHub repo,
-traffic (when `METRICS_TOKEN` has `administration:read`) and GitHub Releases.
-`total_downloads` is npm all-time + PyPI all-time + Docker pulls + GitHub release assets.
+traffic/referrers/popular paths (when `METRICS_TOKEN` has `administration:read`) and GitHub Releases.
+`total_downloads` is npm all-time + PyPI all-time + Docker pulls + GitHub release assets; `gh_referrer_views_14d` sums GitHub referrer views.

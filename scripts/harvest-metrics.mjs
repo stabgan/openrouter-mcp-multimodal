@@ -43,6 +43,7 @@ const CSV_COLUMNS = [
   'pypi_alltime',
   'gh_release_downloads',
   'total_downloads',
+  'gh_referrer_views_14d',
 ];
 
 async function getJSON(url, headers = {}, attempt = 1) {
@@ -159,9 +160,11 @@ async function harvestGitHub() {
     }
   }
 
-  const [clones, views, releases, stars] = await Promise.all([
+  const [clones, views, referrers, paths, releases, stars] = await Promise.all([
     tryTraffic('/traffic/clones'),
     tryTraffic('/traffic/views'),
+    tryTraffic('/traffic/popular/referrers'),
+    tryTraffic('/traffic/popular/paths'),
     getJSON(`${base}/releases?per_page=100`, headers),
     getJSON(`${base}/stargazers?per_page=100`, {
       ...headers,
@@ -192,6 +195,8 @@ async function harvestGitHub() {
     pushed_at: meta.pushed_at,
     clones_14d: clones ? { total: clones.count, unique: clones.uniques, daily: clones.clones } : null,
     views_14d: views ? { total: views.count, unique: views.uniques, daily: views.views } : null,
+    referrers: referrers ?? [],
+    popular_paths: paths ?? [],
     release_count: releaseRows.length,
     release_downloads: releaseRows.reduce((sum, release) => sum + release.downloads, 0),
     releases: releaseRows,
@@ -229,6 +234,7 @@ async function updateHistory(snapshot) {
     pypi_alltime: snapshot.pypi.alltime_downloads,
     gh_release_downloads: snapshot.github.release_downloads,
     total_downloads: snapshot.totals.downloads_alltime,
+    gh_referrer_views_14d: snapshot.github.referrers.reduce((sum, row) => sum + row.count, 0),
   };
 
   let existing = '';
