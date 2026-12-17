@@ -17,4 +17,9 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Tests read recorded request bodies, which are untyped JSON.
+    files: ['test/**'],
+    rules: { '@typescript-eslint/no-explicit-any': 'off' },
+  },
 );

@@ -1,79 +1,72 @@
 # Concepts
 
-Shared domain vocabulary for this project — entities, named processes, and status concepts with project-specific meaning. Seeded with core domain vocabulary, then accretes as ce-compound and ce-compound-refresh process learnings; direct edits are fine. Glossary only, not a spec or catch-all.
+Shared domain vocabulary for this project — entities, named processes, and status concepts with project-specific meaning.
 
 ## Input path sandbox
 
-Caller-supplied **local file paths** for reading (`analyze_*`, `generate_image` refs, video frames) must resolve inside `OPENROUTER_INPUT_DIR` (fallback: `OPENROUTER_OUTPUT_DIR`, then `cwd`) via `resolveSafeInputPath`. Traversal and absolute paths outside the root return `UNSAFE_PATH`.
+Caller-supplied **local file paths** for reading (all `analyze_*` tools, `generate_image` reference images, `generate_video` frames) must resolve inside `OPENROUTER_INPUT_DIR` (fallback: `OPENROUTER_OUTPUT_DIR`, then `cwd`) via `resolveInputPath`. Traversal, symlink escapes and secret-named files (`.env*`, keys, `.git`) return `UNSAFE_PATH`. Implemented in `src/io/sandbox.ts`.
 
 ## Output path sandbox
 
-Caller-supplied **save paths** for writing generated media must resolve inside `OPENROUTER_OUTPUT_DIR` (default `cwd`) via `resolveSafeOutputPath`. Same `OPENROUTER_ALLOW_UNSAFE_PATHS=1` legacy bypass as input sandbox.
+Caller-supplied **save paths** for writing generated media must resolve inside `OPENROUTER_OUTPUT_DIR` (default `cwd`) via `resolveOutputPath`; the job state directory is refused. Writes go through a temp file and atomic rename (`writeAtomic`). Same `OPENROUTER_ALLOW_UNSAFE_PATHS=1` process-env bypass as the input sandbox.
 
-## Binary tool result policy (v4.7.0+)
+## Media loading
 
-When a generate tool sets **`save_path`**, the MCP response is **text-only** with `_meta.save_path` — no inline base64. Without `save_path`, inline image/audio/video is returned only under byte ceilings (defaults: 1 MiB image/audio, 10 MiB video; env `OPENROUTER_*_INLINE_MAX_BYTES`). Implemented in `tool-handlers/tool-result-payload.ts`.
+`loadMedia` in `src/io/media.ts` accepts a path, `http(s)` URL or base64 `data:` URL. Every source is byte-capped before upload and magic-byte sniffed (`sniff`) to prove it matches the requested kind (`image`, `audio`, `video`). Undecodable bytes are never uploaded. `optimizeImage` resizes over-large images through `Bun.Image` and re-encodes them as JPEG; small common formats pass through unchanged.
 
-## MCP tool handler
+## Binary tool result policy
 
-One exported `handle*` function per MCP tool, registered in `tool-handlers.ts`. Handlers map MCP arguments to OpenRouter API calls and return MCP content + `_meta` (including `ErrorCode` on failure).
+When a generate tool sets **`save_path`**, the MCP response is **text-only** with the saved path — no inline base64. Without `save_path`, small images and audio are inline (default cap 1 MiB; env `OPENROUTER_MAX_INLINE_*_BYTES`). Anything over the cap, and every video, is saved under `<output root>/openrouter-output/` so paid output is never discarded. Implemented in `src/results.ts`.
+
+## Tool registry
+
+Each tool is a `defineTool()` spec (`src/tools/*.ts`) carrying name, hidden aliases, field aliases, title, description, zod input schema, icon, annotations and a handler. `src/server.ts` builds `tools/list` JSON Schema from the zod schema, validates input and dispatches by map lookup. Handlers return `ToolOutput` (`text`, `data`, `blocks`, `meta`) or throw `ToolError`.
 
 ## ErrorCode
 
-Closed taxonomy in `errors.ts` (`UNSAFE_PATH`, `INVALID_INPUT`, `UPSTREAM_HTTP`, …). Every tool error carries `_meta.code` for agent routing.
+Closed taxonomy in `src/errors.ts` (`INVALID_INPUT`, `UNSAFE_PATH`, `UPSTREAM_HTTP`, `OUTCOME_UNKNOWN`, `JOB_FAILED`, …). Every tool error carries `_meta.code` for agent routing, plus optional `retryable`, `retry_after_seconds`, `suggestions` and `upstream` details.
 
-## Embeddings
+## Endpoint classes
 
-The `embed_text` tool calls `POST /api/v1/embeddings` to generate vector embeddings from text. Supports 37+ models (text-embedding-3-small/large, Voyage, Cohere Embed, Nomic, Jina, etc.). Returns embedding arrays for RAG, semantic search, and clustering. Optional `dimensions` parameter for models that support truncated embeddings.
+The single upstream client (`src/upstream/client.ts`) classifies calls:
 
-## Decisions (System One)
+- **`read`** — idempotent GET (`/models`, `/key`, polls); retried on transient failures.
+- **`download`** — idempotent binary GET; retried, byte-capped.
+- **`paid`** — synchronous POST that bills on success (chat, analyze, embeddings, rerank, decisions, images, speech, transcription). Retried only when provably not accepted (e.g. connection refused, 429).
+- **`submit`** — POST that starts a billed job (video). Same retry rule; an ambiguous failure returns `OUTCOME_UNKNOWN`.
 
-The `decide` tool calls `POST /api/alpha/decisions` — a non-v1 alpha endpoint for structured decisions. System One models (typesafe/jev-1.13, upstage/solar-decide, microsoft/decision-1) return calibrated probabilities instead of generated text. Three question types: **noul** (yes/no with confidence), **choice** (classify into categories), **score** (ordinal rubric). Each question carries `instructions` and `criteria`.
+## Durable async chat completion
 
-## Async chat completion
+`start_chat_completion` starts work in the background and returns a ULID-style `chat_…` `job_id` immediately. State lives in one JSON file per job under the per-user state directory (`OPENROUTER_STATE_DIR`, default `~/.local/state/openrouter-mcp/jobs`), written atomically with an owner lease. A running job whose lease expired becomes `outcome_unknown` and is **never re-run**, because the request may already have been billed. `get_chat_completion_status` polls or cancels; cancel stops waiting but upstream may still bill.
 
-`start_chat_completion` fires a background chat request and returns a `job_id` immediately. `get_chat_completion_status` polls by `job_id`. Designed for reasoning models (DeepSeek R1, Claude Opus) or remote MCP bridges with short timeouts. Job state is held in memory; the `OPENROUTER_ASYNC_JOBS_MEMORY_MAX` env var caps the store (default 200, LRU eviction). Disk-based result paths resolve only under `OPENROUTER_OUTPUT_DIR/openrouter-jobs/`.
+## Model catalog
+
+In-memory `Map` keyed by lowercase model id (`src/upstream/catalog.ts`), loaded lazily from paginated `GET /models?output_modalities=all`, refreshed at most once per TTL with single-flight, and served stale (marked `_meta.catalog`) if a refresh fails. Routing suffixes (`:nitro`, `:floor`, `:exacto`, `:online`) are stripped; catalog variants such as `:free` and `:batch` are kept.
 
 ## Model suffixes
 
-OpenRouter routing suffixes appended to model slugs: `:nitro` (fastest provider), `:floor` (cheapest), `:free` (zero-cost tier), `:online` (web-search grounded), `:exacto` (tool-accuracy optimized). Passed through to OpenRouter's routing layer verbatim.
+OpenRouter routing suffixes appended to model slugs: `:nitro` (fastest), `:floor` (cheapest), `:exacto` (tool accuracy), `:online` (legacy web search; use the `web_search` tool option). `:free` and `:batch` select separate catalog entries.
 
 ## Provider routing
 
-Per-request or env-level control over which OpenRouter providers handle a call. Parameters: `sort` (price/throughput/latency), `only`/`ignore` (allow/block lists), `order` (preference), `quantizations`, `require_parameters`, `data_collection` (allow/deny), `allow_fallbacks`. Env defaults in `provider-routing.ts`; per-request `provider` param on tools overrides them.
+Per-request or env-level control over which OpenRouter providers handle a call: `sort`, `only`/`ignore`, `order`, `quantizations`, `require_parameters`, `data_collection`, `allow_fallbacks`, and more. Env defaults in `src/config.ts` (`OPENROUTER_PROVIDER_*`), merged under the per-call `provider` object.
 
 ## Response caching
 
-`cache`, `cache_ttl`, `cache_clear` parameters on tools map to `X-OpenRouter-Cache*` HTTP headers via `cache.ts`. `OPENROUTER_CACHE_RESPONSES=true` enables caching server-wide. Cache hits cost zero tokens.
+`cache`, `cache_ttl`, `cache_clear` parameters map to `X-OpenRouter-Cache*` HTTP headers. `OPENROUTER_CACHE_RESPONSES=true` enables caching server-wide. Cache hits cost zero tokens.
 
-## Tool icons
+## Web search
 
-SVG data-URI icons for each tool, registered in `tool-icons.ts` (MCP 2025-11-25 spec). Icons are embedded directly in tool definitions so MCP clients can display them without additional fetches. Must stay in sync with `TOOL_NAMES`.
-
-## Multi-model fusion
-
-`fusion: true` on `chat_completion` enables `openrouter:fusion` — multiple models answer in parallel and an analyst model synthesizes a consensus response. Higher quality but ~2–5× latency. Useful for critical decisions where a single model's judgment is insufficient.
-
-## Subagent delegation
-
-`subagent: true` (or `{ model: "..." }`) on `chat_completion` enables `openrouter:subagent` — the primary model can delegate subtasks to a smaller, cheaper worker model mid-generation. Reduces cost on busywork without sacrificing quality on the main task.
-
-## Response healing
-
-`response_healing: true` on `chat_completion` enables `openrouter:response_healing` — auto-fixes malformed JSON output (missing brackets, trailing commas, markdown wrappers). Reduces JSON defect rates by 80%+. Complementary to `response_format: { "type": "json_object" }`.
-
-## Reasoning effort
-
-`reasoning_effort` param on `chat_completion` controls reasoning depth for thinking models (DeepSeek R1, Gemini Thinking, Claude Opus). Common values: `low`, `medium`, `high`. Works alongside `include_reasoning: true` which surfaces the chain-of-thought trace on `_meta.reasoning`.
-
-## Web search (online)
-
-`online: true` on `chat_completion` enables OpenRouter's Exa-backed web-search plugin ($4 / 1000 results). `web_max_results` caps the result count (default 5). `web_blocked_domains` excludes specific sites. Equivalent to appending `:online` suffix to the model slug.
+`web_search: true` or `{ max_results, allowed_domains, excluded_domains }` on chat tools adds the `openrouter:web_search` server tool. Results are untrusted content and conversations using it are tagged `_meta.content_is_untrusted`.
 
 ## Structured output
 
-`response_format` on `chat_completion` controls output structure: `{ "type": "json_object" }` for freeform JSON, `{ "type": "json_schema", "json_schema": { ... } }` for schema-constrained output. MCP 2025-11-25 `outputSchema` on catalog tools (search_models, validate_model, etc.) provides typed responses for programmatic use.
+`response_format` on `chat_completion` accepts `{ "type": "json_object" }` or a JSON schema. Tool schemas are derived from zod and advertised in `tools/list`; results can include `structuredContent`.
+
+## Decisions (System One)
+
+`decide` calls `POST /decisions`. Models such as `typesafe/jev-1.13` return calibrated probabilities: `noul` (yes/no), `choice` (option probabilities) or `score` (per-level probabilities). Each question carries `instructions` and optional `criteria`.
 
 ## SSRF guard
 
-All outbound URL fetches in `fetch-utils.ts` block private/reserved IPv4 ranges (loopback, link-local, RFC 1918, CGNAT) before connecting. Prevents server-side request forgery when callers pass attacker-controlled URLs to analyze tools.
+`src/io/fetch-guard.ts` blocks private/reserved IPv4/IPv6 ranges (loopback, link-local, RFC1918, CGNAT, multicast, reserved, IPv6 ULA, NAT64/embedded IPv4, documentation) using the resolved address, pins the socket to the validated IP, re-checks redirects, caps bytes after decompression, and rejects URL credentials. Used for all caller-supplied URLs and remote generated-media downloads on foreign hosts.

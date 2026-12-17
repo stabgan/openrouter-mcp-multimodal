@@ -21,8 +21,19 @@
           "path": "python/mcp_server_openrouter_multimodal/__init__.py"
         },
         {
-          "type": "generic",
-          "path": "server.json"
+          "type": "json",
+          "path": "server.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "server.json",
+          "jsonpath": "$.packages[0].version"
+        },
+        {
+          "type": "json",
+          "path": "server.json",
+          "jsonpath": "$.packages[2].version"
         },
         {
           "type": "generic",

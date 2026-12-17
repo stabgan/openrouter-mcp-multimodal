@@ -1,12 +1,12 @@
 name: openrouter-mcp-multimodal
-version: 5.1.3
+version: 5.1.3 # x-release-please-version
 description: MCP server for OpenRouter — chat (with provider routing + :nitro/:floor variants), image / audio / video analysis, image / audio / video generation (Veo 3.1, Kling v3.0, Seedance, Wan). Apache 2.0.
 
 image:
   name: ghcr.io/stabgan/openrouter-mcp-multimodal
   tag: latest
 
-entrypoint: ["node", "dist/index.js"]
+entrypoint: ["bun", "dist/index.js"]
 
 startCommand:
   type: stdio
@@ -19,8 +19,8 @@ startCommand:
         description: OpenRouter API key (https://openrouter.ai/keys)
       OPENROUTER_DEFAULT_MODEL:
         type: string
-        description: Default model for chat + analyze tools
-        default: "google/gemma-4-26b-a4b-it:free"
+        description: Default model for chat and analyze tools
+        default: "openrouter/free"
       DEFAULT_MODEL:
         type: string
         description: Alias for OPENROUTER_DEFAULT_MODEL
@@ -53,13 +53,10 @@ startCommand:
         description: Sandbox root for save_path on generate_* tools.
       OPENROUTER_INPUT_DIR:
         type: string
-        description: Sandbox root for input_images on generate_image and frame/reference images on generate_video (v4+).
+        description: Sandbox root for analyze_* and reference image paths. Falls back to OUTPUT_DIR.
       OPENROUTER_CACHE_RESPONSES:
         type: string
         description: Enable response caching server-wide (v4.5+). Sends X-OpenRouter-Cache: true on chat/analyze calls unless overridden per-request. Zero tokens billed on cache hits.
-      OPENROUTER_INCLUDE_REASONING:
-        type: string
-        description: Enable reasoning tokens passthrough server-wide (v4.5+). Adds _meta.reasoning to chat_completion responses for DeepSeek R1 / Gemini Thinking / Opus 4.7.
   commandFunction: |
     function getCommand(config) {
       const env = { OPENROUTER_API_KEY: config.OPENROUTER_API_KEY };
@@ -79,12 +76,12 @@ startCommand:
         "OPENROUTER_OUTPUT_DIR",
         "OPENROUTER_INPUT_DIR",
         "OPENROUTER_CACHE_RESPONSES",
-        "OPENROUTER_INCLUDE_REASONING",
+        "OPENROUTER_SESSION_BUDGET_USD",
       ]) {
         if (config[key]) env[key] = config[key];
       }
       return {
-        command: "node",
+        command: "bun",
         args: ["dist/index.js"],
         env,
       };
@@ -107,9 +104,9 @@ config:
       description: OpenRouter API key
       required: true
     - name: OPENROUTER_DEFAULT_MODEL
-      description: Default model for chat + analyze tools
+      description: Default model for chat and analyze tools
       required: false
-      defaultValue: "google/gemma-4-26b-a4b-it:free"
+      defaultValue: "openrouter/free"
     - name: OPENROUTER_MAX_TOKENS
       description: Default max_tokens on chat_completion when unset per-call (v4+)
       required: false
@@ -143,8 +140,8 @@ config:
     - name: OPENROUTER_CACHE_RESPONSES
       description: Enable response caching server-wide (v4.5+). Sends X-OpenRouter-Cache on chat/analyze calls unless overridden per-request.
       required: false
-    - name: OPENROUTER_INCLUDE_REASONING
-      description: Enable reasoning tokens passthrough server-wide (v4.5+). Adds _meta.reasoning to chat_completion responses.
+    - name: OPENROUTER_SESSION_BUDGET_USD
+      description: Refuse paid calls past this session spend in USD (0 disables)
       required: false
 
 documentation:

@@ -20,28 +20,26 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+          bun-version: '1.4.5'
 
-      - run: npm ci
+      - run: bun install --frozen-lockfile
 
       - name: Verify tag matches package.json
         run: |
           TAG_VERSION="${GITHUB_REF_NAME#v}"
-          PKG_VERSION=$(node -p "require('./package.json').version")
+          PKG_VERSION=$(jq -r .version package.json)
           if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
             echo "::error::Tag v$TAG_VERSION does not match package.json version $PKG_VERSION"
             exit 1
           fi
 
       - name: Verify version files are in sync
-        run: node scripts/check-version-sync.mjs
+        run: bun scripts/check-version-sync.mjs
 
-      - name: Build TypeScript
-        run: npm run build
+      - name: Build
+        run: bun run build
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
@@ -49,8 +47,25 @@ jobs:
           name: dist
           path: dist/
 
+  # Full gate (lint, format, typecheck, version sync, build, tests). Every publish job waits on it.
+  ci:
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run ci
+
   publish-npm:
-    needs: build
+    needs: [build, ci]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -61,13 +76,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Node + npm are still required here, and only here: npm trusted publishing (OIDC) and
+      # `npm publish --provenance` have no Bun equivalent. The package is built by the build job.
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
-
-      - run: npm ci
 
       - name: Ensure latest npm (OIDC trusted publishing support)
         run: npm install -g npm@latest
@@ -80,15 +93,16 @@ jobs:
 
       - name: Publish to npm (OIDC trusted publishing)
         run: |
-          PKG_VERSION=$(node -p "require('./package.json').version")
+          PKG_VERSION=$(jq -r .version package.json)
           if npm view "@stabgan/openrouter-mcp-multimodal@${PKG_VERSION}" version >/dev/null 2>&1; then
             echo "npm @${PKG_VERSION} already published; skipping"
           else
-            npm publish --access=public --provenance
+            # --ignore-scripts: publish the dist/ artifact from the build job as is (prepublishOnly would rebuild with Bun).
+            npm publish --access=public --provenance --ignore-scripts
           fi
 
   publish-pypi:
-    needs: build
+    needs: [build, ci]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -110,7 +124,7 @@ jobs:
           skip-existing: true
 
   docker:
-    needs: build
+    needs: [build, ci]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -188,12 +202,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
       - name: Extract release notes from CHANGELOG
         id: notes
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          NOTES="$(node scripts/changelog-section.mjs "$VERSION")"
+          NOTES="$(bun scripts/changelog-section.mjs "$VERSION")"
           if [ -z "${NOTES// /}" ]; then
             echo "::error::Empty CHANGELOG section for $VERSION"
             exit 1

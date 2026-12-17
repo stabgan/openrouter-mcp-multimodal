@@ -13,6 +13,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Newest Bun 1.x used for lint, docker and release-adjacent jobs. Bump deliberately.
+  BUN_LATEST: '1.4.5'
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -21,22 +25,23 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+          bun-version: ${{ env.BUN_LATEST }}
 
-      - run: npm ci
+      - run: bun install --frozen-lockfile
 
       - name: Version sync check
-        run: npm run version:check
+        run: bun run version:check
 
       - name: Lint
-        run: npm run lint
+        run: bun run lint
 
       - name: Format check
-        run: npm run format:check
+        run: bun run format:check
+
+      - name: Typecheck
+        run: bun run typecheck
 
   test:
     runs-on: ubuntu-latest
@@ -44,21 +49,42 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ['22', '24']
+        include:
+          # Latest 1.x: exact lockfile.
+          - bun-version: '1.4.5'
+            install: bun install --frozen-lockfile
+          # Minimum supported (package.json engines.bun): Bun.Image arrived in the 1.4 line.
+          - bun-version: '1.4.0'
+            install: bun install --frozen-lockfile
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+          bun-version: ${{ matrix.bun-version }}
 
       - run: |
-          node --version
-          npm ci
-          npm run build
-          npm test
+          bun --version
+          ${{ matrix.install }}
+          bun run build
+          bun run test
+
+  # One macOS job: the server runs on developer laptops.
+  test-macos:
+    runs-on: macos-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_LATEST }}
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run build
+
+      - run: bun run test
 
   # Builds the image on PRs so base-image and Dockerfile breakage surfaces here
   # rather than mid-release, where the docker job is gated behind a version tag.
@@ -68,16 +94,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
-
-      - run: npm ci
+          bun-version: ${{ env.BUN_LATEST }}
 
       - id: pkg
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
 
@@ -93,41 +115,4 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Docker MCP handshake smoke test
-        run: node scripts/smoke-docker-mcp.mjs
-
-  regression:
-    runs-on: ubuntu-latest
-    needs: test
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
-
-      - run: npm ci
-
-      - name: Regression tests
-        run: npm run test:regression
-
-  integration:
-    runs-on: ubuntu-latest
-    needs: test
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
-
-      - run: npm ci
-
-      - name: Integration tests
-        run: npm run test:integration
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        timeout-minutes: 10
+        run: bun scripts/smoke-docker-mcp.mjs

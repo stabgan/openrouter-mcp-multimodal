@@ -1,6 +1,6 @@
 # @stabgan/openrouter-mcp-multimodal (v5.1.3)
 
-> MCP server — 21 tools, 300+ OpenRouter models. Text chat, vision/audio/video analysis, image/audio/video generation, embeddings, structured decisions, model catalog, rerank, health check. Node.js 22+ (Docker uses Node 24).
+> MCP server on Bun — 19 tools, 700+ OpenRouter models. Text chat, vision/audio/video analysis, image/audio/video generation, speech, embeddings, rerank, structured decisions, model catalog, health check. Requires Bun 1.4+ (Node.js not required).
 
 Get a free API key: https://openrouter.ai/keys
 
@@ -8,8 +8,8 @@ Get a free API key: https://openrouter.ai/keys
 
 | Method | Command |
 | :--- | :--- |
-| npx | `npx -y @stabgan/openrouter-mcp-multimodal` (pin: `@5.1.3`) |
-| uvx | `uvx mcp-server-openrouter-multimodal` (needs Node 22+; pin: `OPENROUTER_MCP_NPM_VERSION=5.1.3`) |
+| bunx | `bunx @stabgan/openrouter-mcp-multimodal` (pin: `@5.1.3`) |
+| uvx | `uvx mcp-server-openrouter-multimodal` (needs Bun 1.4+; pin: `OPENROUTER_MCP_NPM_VERSION=5.1.3`) |
 | Docker | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:5.1.3` |
 | GHCR | `ghcr.io/stabgan/openrouter-mcp-multimodal:5.1.3` |
 
@@ -17,47 +17,47 @@ Full matrix: https://github.com/stabgan/openrouter-mcp-multimodal#install
 
 Required env: `OPENROUTER_API_KEY`. Optional sandboxes: `OPENROUTER_INPUT_DIR`, `OPENROUTER_OUTPUT_DIR`.
 
-## Tools (21)
+## Tools (19 listed + 3 aliases)
 
-- `chat_completion` — sync chat, web search, provider routing, caching, reasoning
-- `start_chat_completion` — async background chat job
-- `get_chat_completion_status` — poll async chat by `job_id`
-- `analyze_image` — vision Q&A (`image_path`, optional `question`)
+- `chat_completion` — sync chat, web search, provider routing, caching, reasoning, tools
+- `start_chat_completion` — async background chat job (durable, file-backed)
+- `get_chat_completion_status` — poll/cancel async chat by `job_id`
+- `analyze_image` — vision Q&A (`image`, optional `question`; alias `image_path`)
 - `analyze_audio` — transcribe / analyze audio
 - `analyze_video` — video Q&A
-- `generate_image` — text-to-image via chat completions (+ reference images)
-- `generate_image_dedicated` — text-to-image via `/api/v1/images`
-- `generate_audio` — TTS / music via chat completions
-- `text_to_speech` — dedicated TTS API; free default `deepgram/flux-tts:free` with `flux-alexis-en`, output `mp3`/`pcm`; discover models with `GET /api/v1/models?output_modalities=speech`
-- `speech_to_text` — dedicated STT API (Whisper, GPT-4o transcribe)
-- `generate_video` — async text-to-video
-- `generate_video_from_image` — image-to-video
-- `get_video_status` — poll / resume video jobs
-- `search_models` — paginated catalog search
-- `get_model_info` — pricing, context, modalities
+- `generate_image` — text-to-image on chat or `/images` endpoint (alias `generate_image_dedicated`)
+- `generate_audio` — TTS chat or `/audio/speech` endpoint (alias `text_to_speech`)
+- `speech_to_text` — dedicated STT API (Whisper and similar)
+- `generate_video` — async text/image-to-video (alias `generate_video_from_image`)
+- `get_video_status` — poll / download video jobs
+- `search_models` — paginated catalog search (all modalities)
+- `get_model_info` — pricing, context, modalities, expiration
 - `validate_model` — cheap model ID check
+- `get_generation` — cost, latency, provider for a generation id
 - `rerank_documents` — OpenRouter `/rerank`
-- `embed_text` — vector embeddings via `/api/v1/embeddings` (37+ models: text-embedding-3-small/large, Nomic, Jina, Voyage)
-- `decide` — structured decisions via `/api/alpha/decisions` (System One models: noul, choice, score question types)
-- `health_check` — API key + reachability probe
+- `embed_text` — vector embeddings via `/embeddings` (alias `texts`)
+- `decide` — structured decisions: noul (yes/no), choice, score
+- `health_check` — API key, credit, session spend, catalog age, jobs
 
-Errors: `_meta.code` — `INVALID_INPUT`, `UNSAFE_PATH`, `UPSTREAM_HTTP`, `UPSTREAM_TIMEOUT`, `MODEL_NOT_FOUND`, `JOB_STILL_RUNNING`, etc.
+Errors: `_meta.code` — `INVALID_INPUT`, `INVALID_CREDENTIALS`, `UNSAFE_PATH`, `UNSUPPORTED_FORMAT`, `RESOURCE_TOO_LARGE`, `MODEL_NOT_FOUND`, `NOT_FOUND`, `RATE_LIMITED`, `CREDITS_EXHAUSTED`, `ZDR_INCOMPATIBLE`, `UPSTREAM_HTTP`, `UPSTREAM_TIMEOUT`, `UPSTREAM_REFUSED`, `OUTCOME_UNKNOWN`, `JOB_FAILED`, `JOB_STILL_RUNNING`, `INTERNAL`.
 
-## Binary tool results (v4.7.0+)
+## Binary tool results
 
-Generate tools with optional `save_path`:
+Generate tools take optional `save_path`:
 
-- **`save_path` set** → text pointer + `_meta.save_path` only (no inline media)
-- **no `save_path`, under ceiling** → inline media (video uses MCP `resource` blocks)
-- **no `save_path`, over ceiling** → text hint to use `save_path`
+- **`save_path` set** → file written, text pointer only (no inline media)
+- **no `save_path`, under inline cap** → inline image/audio block; video is always saved to disk
+- **no `save_path`, over cap** → saved under `<output root>/openrouter-output/`, never dropped
 
-Inline defaults: image/audio 1 MiB, video 10 MiB. Env: `OPENROUTER_INLINE_MAX_BYTES`, `OPENROUTER_IMAGE_INLINE_MAX_BYTES`, `OPENROUTER_AUDIO_INLINE_MAX_BYTES`, `OPENROUTER_VIDEO_INLINE_MAX_BYTES`.
+Inline defaults: image/audio 1 MiB. Env: `OPENROUTER_MAX_INLINE_IMAGE_BYTES`, `OPENROUTER_MAX_INLINE_AUDIO_BYTES`, `OPENROUTER_MAX_INLINE_VIDEO_BYTES`.
 
 ## Security
 
-- Input/output path sandboxes (`OPENROUTER_INPUT_DIR`, `OPENROUTER_OUTPUT_DIR`); bypass `OPENROUTER_ALLOW_UNSAFE_PATHS=1`
-- SSRF blocklist on URL fetches
-- Async `job_id` disk reads sandboxed (4.7.0)
+- Input/output path sandboxes (`OPENROUTER_INPUT_DIR`, `OPENROUTER_OUTPUT_DIR`); bypass `OPENROUTER_ALLOW_UNSAFE_PATHS=1` (process env only)
+- Secret-file deny list (`.env*`, keys, `.git`) + size caps + magic-byte sniffing on every input
+- SSRF guard: DNS pinning, private/loopback/link-local/multicast blocks, redirect re-check, byte caps
+- Paid POSTs are never retried after an ambiguous failure (no double billing)
+- `.env` files may only set the API key, default models and log level
 - Report issues: SECURITY.md (private disclosure)
 
 ## Links

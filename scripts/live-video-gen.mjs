@@ -1,12 +1,11 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Standalone live test: submit a real video-gen job, poll until completion,
  * save the output. Expensive ($1.60 for 4s 720p no-audio via Veo 3.1), so
  * we only run this on explicit opt-in. NEVER committed to CI.
  *
- * Usage: RUN_PAID=1 node scripts/live-video-gen.mjs
+ * Usage: RUN_PAID=1 bun scripts/live-video-gen.mjs
  */
-import 'dotenv/config';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { once } from 'node:events';
@@ -16,7 +15,7 @@ if (process.env.RUN_PAID !== '1') {
   process.exit(0);
 }
 
-const proc = spawn('node', ['dist/index.js'], {
+const proc = spawn('bun', ['dist/index.js'], {
   env: {
     ...process.env,
     OPENROUTER_OUTPUT_DIR: '.mcp-smoke-output',

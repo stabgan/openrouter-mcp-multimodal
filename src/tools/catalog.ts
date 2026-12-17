@@ -1,0 +1,176 @@
+import { z } from 'zod';
+import { ErrorCode, ToolError } from '../errors.ts';
+import { defineTool, type Ctx } from '../registry.ts';
+import type { Model } from '../upstream/catalog.ts';
+import { VERSION } from '../version.ts';
+import { modelId } from './shared.ts';
+
+const MODALITY = z.enum([
+  'text',
+  'image',
+  'audio',
+  'video',
+  'file',
+  'embeddings',
+  'rerank',
+  'speech',
+  'transcription',
+  'decisions',
+]);
+
+/** Days until a model is retired, when the catalog says so. */
+function expiresInDays(model: Model): number | undefined {
+  const at = model.expiration_date ? Date.parse(model.expiration_date) : NaN;
+  return Number.isFinite(at) ? Math.ceil((at - Date.now()) / 86_400_000) : undefined;
+}
+
+const summary = (m: Model): Record<string, unknown> => ({
+  id: m.id,
+  name: m.name,
+  context_length: m.context_length,
+  input: m.architecture?.input_modalities,
+  output: m.architecture?.output_modalities,
+  pricing: m.pricing,
+  ...(m.expiration_date && { expiration_date: m.expiration_date }),
+});
+
+const catalogMeta = (ctx: Ctx): Record<string, unknown> | undefined =>
+  ctx.catalog.stale ? { catalog: { stale: true, age_ms: ctx.catalog.ageMs } } : undefined;
+
+export const searchModels = defineTool({
+  name: 'search_models',
+  title: 'Search models',
+  icon: 'search',
+  readOnly: true,
+  description:
+    'Find OpenRouter models by name, provider or modality, including image, video, speech, transcription, embedding and rerank models. Returns ids, context length, modalities and pricing. Use before choosing a model you have not used.',
+  input: z.object({
+    query: z.string().max(200).optional().describe('Text to match against model id and name.'),
+    provider: z.string().max(100).optional().describe('Provider prefix, e.g. "anthropic".'),
+    input: z.array(MODALITY).max(5).optional().describe('Input modalities the model must accept.'),
+    output: z
+      .array(MODALITY)
+      .max(5)
+      .optional()
+      .describe('Output modalities the model must produce.'),
+    free: z.boolean().optional().describe('Only models with a ":free" variant.'),
+    limit: z.number().int().min(1).max(50).default(10),
+    offset: z.number().int().min(0).default(0),
+  }),
+  async handler(args, ctx) {
+    await ctx.catalog.ensure();
+    const { total, models } = ctx.catalog.search(args, args.offset, args.limit);
+    const next = args.offset + models.length;
+    return {
+      data: {
+        total,
+        models: models.map(summary),
+        ...(next < total && { next_offset: next }),
+      },
+      meta: catalogMeta(ctx),
+    };
+  },
+});
+
+export const getModelInfo = defineTool({
+  name: 'get_model_info',
+  title: 'Get model info',
+  icon: 'info',
+  readOnly: true,
+  description:
+    'Full catalog record for one model id: pricing, context length, modalities, supported parameters and retirement date.',
+  input: z.object({ model: modelId }),
+  async handler({ model }, ctx) {
+    await ctx.catalog.ensure();
+    const record = ctx.catalog.get(model);
+    if (!record) {
+      throw new ToolError(ErrorCode.MODEL_NOT_FOUND, `Model "${model}" is not in the catalog.`, {
+        suggestions: ['Use search_models to find a valid id'],
+      });
+    }
+    const days = expiresInDays(record);
+    return {
+      data: { ...record, ...(days !== undefined && { expires_in_days: days }) },
+      meta: catalogMeta(ctx),
+    };
+  },
+});
+
+export const validateModel = defineTool({
+  name: 'validate_model',
+  title: 'Validate model id',
+  icon: 'check',
+  readOnly: true,
+  description:
+    'Check whether a model id exists in the OpenRouter catalog. Cheap pre-flight before a paid call.',
+  input: z.object({ model: modelId }),
+  async handler({ model }, ctx) {
+    await ctx.catalog.ensure();
+    const record = ctx.catalog.get(model);
+    const days = record && expiresInDays(record);
+    return {
+      data: {
+        valid: Boolean(record),
+        model,
+        ...(record && { id: record.id }),
+        ...(typeof days === 'number' && { expires_in_days: days }),
+      },
+      meta: catalogMeta(ctx),
+    };
+  },
+});
+
+export const healthCheck = defineTool({
+  name: 'health_check',
+  title: 'Health check',
+  icon: 'health',
+  readOnly: true,
+  description:
+    'Check that the API key works and report remaining credit, spend in this session, catalog age and running jobs. Makes one free request.',
+  input: z.object({}),
+  async handler(_args, ctx) {
+    const key = await ctx.or.json<{ data?: Record<string, unknown> }>('read', '/key', {
+      signal: ctx.signal,
+    });
+    const k = key.data ?? {};
+    return {
+      data: {
+        ok: true,
+        version: VERSION,
+        runtime: `bun ${Bun.version}`,
+        key: {
+          label: k.label,
+          limit: k.limit,
+          limit_remaining: k.limit_remaining,
+          usage: k.usage,
+          is_free_tier: k.is_free_tier,
+          expires_at: k.expires_at,
+        },
+        session: {
+          spent_usd: Number(ctx.or.spentUsd.toFixed(6)),
+          budget_usd: ctx.cfg.sessionBudgetUsd || null,
+          running_jobs: ctx.jobs.runningCount,
+        },
+        catalog: { models: ctx.catalog.size, age_ms: ctx.catalog.ageMs, stale: ctx.catalog.stale },
+        default_model: ctx.cfg.defaultModel,
+      },
+    };
+  },
+});
+
+export const getGeneration = defineTool({
+  name: 'get_generation',
+  title: 'Get generation cost',
+  icon: 'info',
+  readOnly: true,
+  description:
+    'Look up what one finished request cost: total cost, tokens, provider and latency. Takes the generation id that other tools return in `_meta.id`.',
+  input: z.object({ id: z.string().min(1).max(200).describe('Generation id, e.g. "gen-…".') }),
+  async handler({ id }, ctx) {
+    const res = await ctx.or.json<{ data?: Record<string, unknown> }>('read', '/generation', {
+      query: { id },
+      signal: ctx.signal,
+    });
+    return { data: res.data ?? {} };
+  },
+});

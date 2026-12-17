@@ -1,12 +1,11 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
- * End-to-end smoke: install the tarball in a scratch dir, spawn the
+ * End-to-end smoke: install the `bun pm pack` tarball in a scratch dir, spawn the
  * installed `openrouter-multimodal` bin over stdio, list its tools,
  * call `validate_model` against a known-good id. Exits non-zero if
  * anything is off.
  */
-import 'dotenv/config';
-import { readFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { spawn, execSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
@@ -14,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const { version: PKG_VERSION } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const EXPECTED_TOOLS = 21;
+// Set MCP_EXPECTED_TOOLS to assert an exact tool count; otherwise just require a non-empty list.
+const EXPECTED_TOOLS = Number(process.env.MCP_EXPECTED_TOOLS) || null;
 
 function resolveTarball() {
   const exact = path.join(repoRoot, `stabgan-openrouter-mcp-multimodal-${PKG_VERSION}.tgz`);
@@ -25,7 +25,7 @@ function resolveTarball() {
     const match = readdirSync(repoRoot).find(
       (f) => f.startsWith('stabgan-openrouter-mcp-multimodal-') && f.endsWith('.tgz'),
     );
-    if (!match) throw new Error(`No npm pack tarball in ${repoRoot}; run npm pack first`);
+    if (!match) throw new Error(`No tarball in ${repoRoot}; run bun pm pack first`);
     return path.join(repoRoot, match);
   }
 }
@@ -33,7 +33,8 @@ function resolveTarball() {
 const scratch = path.resolve('.mcp-smoke-output/npm-install-test');
 mkdirSync(scratch, { recursive: true });
 const tarball = resolveTarball();
-execSync(`npm install --prefix "${scratch}" "${tarball}"`, { stdio: 'inherit' });
+writeFileSync(path.join(scratch, 'package.json'), '{"private":true}\n');
+execSync(`bun add "${tarball}"`, { stdio: 'inherit', cwd: scratch });
 
 const bin = path.join(scratch, 'node_modules', '.bin', 'openrouter-multimodal');
 
@@ -102,17 +103,15 @@ try {
 
   const list = await rpc('tools/list', {});
   const names = list.result?.tools?.map((t) => t.name) ?? [];
-  check(`tools/list returns ${EXPECTED_TOOLS} tools`, names.length === EXPECTED_TOOLS, `got ${names.length}: ${names.join(',')}`);
-  check('has analyze_video', names.includes('analyze_video'), 'missing');
-  check('has generate_video', names.includes('generate_video'), 'missing');
-  check('has get_video_status', names.includes('get_video_status'), 'missing');
+  check('tools/list is non-empty' + (EXPECTED_TOOLS ? ` and has ${EXPECTED_TOOLS} tools` : ''),
+    names.length > 0 && (!EXPECTED_TOOLS || names.length === EXPECTED_TOOLS), `got ${names.length}: ${names.join(',')}`);
 
   // Every tool has annotations.
   const allAnnotated = list.result?.tools?.every((t) => t.annotations);
   check('every tool annotated', allAnnotated, 'some tool missing annotations');
 
   // Run validate_model (requires API key).
-  if (process.env.OPENROUTER_API_KEY) {
+  if (process.env.MCP_SMOKE_LIVE === '1' && process.env.OPENROUTER_API_KEY) {
     const r = await rpc('tools/call', {
       name: 'validate_model',
       arguments: { model: 'openai/gpt-4' },

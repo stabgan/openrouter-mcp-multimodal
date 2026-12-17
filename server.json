@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.stabgan/openrouter-multimodal",
-  "description": "Chat with 300+ LLMs via OpenRouter. Analyze and generate images, audio, and video. Embeddings, reranking, and structured decisions from MCP.",
+  "description": "Chat with 700+ models via OpenRouter. Analyze and generate images, audio, and video. Embeddings, reranking, structured decisions, and job management from MCP. Runs on Bun.",
   "repository": {
     "url": "https://github.com/stabgan/openrouter-mcp-multimodal",
     "source": "github"
@@ -10,6 +10,7 @@
   "packages": [
     {
       "registryType": "npm",
+      "runtimeHint": "bunx",
       "identifier": "@stabgan/openrouter-mcp-multimodal",
       "version": "5.1.3",
       "transport": {
@@ -25,140 +26,170 @@
         },
         {
           "name": "OPENROUTER_DEFAULT_MODEL",
-          "description": "Default model for chat + analyze tools. Defaults to google/gemma-4-26b-a4b-it:free.",
+          "description": "Default model for chat and analyze tools. Defaults to openrouter/free.",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_OUTPUT_DIR",
-          "description": "Sandbox root for save_path on generate_* tools. Defaults to the current working directory.",
+          "description": "Sandbox root for generated files and save_path. Defaults to the current working directory.",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_INPUT_DIR",
-          "description": "Local read sandbox for analyze_* file paths. Falls back to OPENROUTER_OUTPUT_DIR, then cwd.",
+          "description": "Local read sandbox for analyze_* and reference image paths. Falls back to OPENROUTER_OUTPUT_DIR, then cwd.",
           "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_STATE_DIR",
+          "description": "Directory for async chat job state. Defaults to a per-user state directory.",
+          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_ALLOW_UNSAFE_PATHS",
-          "description": "Set to 1 to disable input/output path sandboxes (legacy v2 behavior).",
+          "description": "Set to 1 to disable input/output path sandboxes (discouraged, honoured only from the real process environment).",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_INLINE_MAX_BYTES",
-          "description": "Global inline media ceiling (bytes) for tool results when save_path is unset. Default 1048576 (1 MiB).",
+          "name": "OPENROUTER_BASE_URL",
+          "description": "OpenRouter-compatible API root. Defaults to https://openrouter.ai/api/v1 (process environment only).",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_IMAGE_INLINE_MAX_BYTES",
-          "description": "Image inline ceiling (bytes). Falls back to OPENROUTER_INLINE_MAX_BYTES.",
+          "name": "OPENROUTER_SESSION_BUDGET_USD",
+          "description": "Refuse further paid calls once this session has spent more than this many USD. 0 disables.",
           "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_AUDIO_INLINE_MAX_BYTES",
-          "description": "Audio inline ceiling (bytes). Falls back to OPENROUTER_INLINE_MAX_BYTES.",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_VIDEO_INLINE_MAX_BYTES",
-          "description": "Video inline ceiling (bytes). Default 10485760 (10 MiB).",
-          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_MAX_TOKENS",
-          "description": "Default max_tokens for chat_completion when unset in the request.",
+          "description": "Default max_completion_tokens for chat_completion when unset in the request.",
           "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_PROVIDER_SORT",
-          "description": "price / throughput / latency",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_PROVIDER_IGNORE",
-          "description": "CSV of provider slugs to exclude.",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_PROVIDER_ONLY",
-          "description": "JSON array or CSV of provider slugs to allow (prefer over ignore).",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_PROVIDER_ORDER",
-          "description": "JSON array or CSV of preferred provider IDs.",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_PROVIDER_QUANTIZATIONS",
-          "description": "CSV of quantization levels (fp16,int8).",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_PROVIDER_REQUIRE_PARAMETERS",
-          "description": "true/false. Require providers to support all request params.",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_PROVIDER_DATA_COLLECTION",
-          "description": "allow/deny",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_PROVIDER_ALLOW_FALLBACKS",
-          "description": "true/false",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_CACHE_RESPONSES",
-          "description": "Enable response caching server-wide. Sends X-OpenRouter-Cache: true on every chat/analyze call unless overridden per-request. Zero tokens billed on cache hits.",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_INCLUDE_REASONING",
-          "description": "Enable reasoning tokens passthrough server-wide. Adds _meta.reasoning to chat_completion responses for DeepSeek R1 / Gemini Thinking / Opus 4.7.",
-          "isRequired": false,
-          "format": "string"
-        },
-        {
-          "name": "OPENROUTER_MODEL_CACHE_TTL_MS",
-          "description": "Model list cache TTL in milliseconds. Default 3600000 (1 hour).",
-          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_LOG_LEVEL",
           "description": "Server log level: error, warn, info, or debug.",
           "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_CACHE_RESPONSES",
+          "description": "Send X-OpenRouter-Cache: true on cacheable calls unless overridden per request.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MODEL_CACHE_TTL_MS",
+          "description": "Model catalog cache TTL in milliseconds. Default 3600000 (1 hour).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_IMAGE_BYTES",
+          "description": "Maximum image input size in bytes. Default 20971520 (20 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_AUDIO_BYTES",
+          "description": "Maximum audio input size in bytes. Default 26214400 (25 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_VIDEO_BYTES",
+          "description": "Maximum video input size in bytes. Default 104857600 (100 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_INLINE_IMAGE_BYTES",
+          "description": "Largest image returned inline; larger results are saved to disk. Default 1048576 (1 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_INLINE_AUDIO_BYTES",
+          "description": "Largest audio returned inline; larger results are saved to disk. Default 1048576 (1 MiB).",
+          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_MAX_RESULT_TEXT_CHARS",
-          "description": "Cap text in chat/rerank tool results (chars). Default 512000. Set 0 to disable.",
+          "description": "Cap text in tool results (characters). Default 512000.",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_ASYNC_JOBS_MEMORY_MAX",
-          "description": "In-memory async chat jobs before eviction. Default 200. Set 0 to disable cap.",
+          "name": "OPENROUTER_PROVIDER_SORT",
+          "description": "Default provider sort: price / throughput / latency.",
           "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_PROVIDER_ORDER",
+          "description": "JSON array or CSV of preferred provider ids.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_PROVIDER_ONLY",
+          "description": "JSON array or CSV of provider slugs to allow.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_PROVIDER_IGNORE",
+          "description": "JSON array or CSV of provider slugs to exclude.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_PROVIDER_REQUIRE_PARAMETERS",
+          "description": "true/false. Require providers to support all request parameters.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_PROVIDER_DATA_COLLECTION",
+          "description": "allow/deny.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_PROVIDER_ALLOW_FALLBACKS",
+          "description": "true/false.",
+          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         }
       ]
@@ -178,51 +209,129 @@
           "format": "string"
         },
         {
-          "name": "OPENROUTER_OUTPUT_DIR",
-          "description": "Sandbox root for save_path on generate_* tools. Defaults to the current working directory.",
+          "name": "OPENROUTER_DEFAULT_MODEL",
+          "description": "Default model for chat and analyze tools. Defaults to openrouter/free.",
           "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_OUTPUT_DIR",
+          "description": "Sandbox root for generated files and save_path. Defaults to the current working directory.",
+          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_INPUT_DIR",
-          "description": "Local read sandbox for analyze_* file paths. Falls back to OPENROUTER_OUTPUT_DIR, then cwd.",
+          "description": "Local read sandbox for analyze_* and reference image paths. Falls back to OPENROUTER_OUTPUT_DIR, then cwd.",
           "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_STATE_DIR",
+          "description": "Directory for async chat job state. Defaults to a per-user state directory.",
+          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_ALLOW_UNSAFE_PATHS",
-          "description": "Set to 1 to disable input/output path sandboxes (legacy v2 behavior).",
+          "description": "Set to 1 to disable input/output path sandboxes (discouraged, honoured only from the real process environment).",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_INLINE_MAX_BYTES",
-          "description": "Global inline media ceiling (bytes) for tool results when save_path is unset. Default 1048576 (1 MiB).",
+          "name": "OPENROUTER_BASE_URL",
+          "description": "OpenRouter-compatible API root. Defaults to https://openrouter.ai/api/v1 (process environment only).",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_IMAGE_INLINE_MAX_BYTES",
-          "description": "Image inline ceiling (bytes). Falls back to OPENROUTER_INLINE_MAX_BYTES.",
+          "name": "OPENROUTER_SESSION_BUDGET_USD",
+          "description": "Refuse further paid calls once this session has spent more than this many USD. 0 disables.",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_AUDIO_INLINE_MAX_BYTES",
-          "description": "Audio inline ceiling (bytes). Falls back to OPENROUTER_INLINE_MAX_BYTES.",
+          "name": "OPENROUTER_MAX_TOKENS",
+          "description": "Default max_completion_tokens for chat_completion when unset in the request.",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_VIDEO_INLINE_MAX_BYTES",
-          "description": "Video inline ceiling (bytes). Default 10485760 (10 MiB).",
+          "name": "OPENROUTER_LOG_LEVEL",
+          "description": "Server log level: error, warn, info, or debug.",
           "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_CACHE_RESPONSES",
+          "description": "Send X-OpenRouter-Cache: true on cacheable calls unless overridden per request.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MODEL_CACHE_TTL_MS",
+          "description": "Model catalog cache TTL in milliseconds. Default 3600000 (1 hour).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_IMAGE_BYTES",
+          "description": "Maximum image input size in bytes. Default 20971520 (20 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_AUDIO_BYTES",
+          "description": "Maximum audio input size in bytes. Default 26214400 (25 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_VIDEO_BYTES",
+          "description": "Maximum video input size in bytes. Default 104857600 (100 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_INLINE_IMAGE_BYTES",
+          "description": "Largest image returned inline; larger results are saved to disk. Default 1048576 (1 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_INLINE_AUDIO_BYTES",
+          "description": "Largest audio returned inline; larger results are saved to disk. Default 1048576 (1 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_RESULT_TEXT_CHARS",
+          "description": "Cap text in tool results (characters). Default 512000.",
+          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         }
       ]
     },
     {
       "registryType": "pypi",
+      "runtimeHint": "uvx",
       "identifier": "mcp-server-openrouter-multimodal",
       "version": "5.1.3",
       "transport": {
@@ -237,51 +346,129 @@
           "format": "string"
         },
         {
-          "name": "OPENROUTER_MCP_NPM_VERSION",
-          "description": "Pin the underlying @stabgan/openrouter-mcp-multimodal npm release (uvx launcher only).",
+          "name": "OPENROUTER_DEFAULT_MODEL",
+          "description": "Default model for chat and analyze tools. Defaults to openrouter/free.",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_OUTPUT_DIR",
-          "description": "Sandbox root for save_path on generate_* tools. Defaults to the current working directory.",
+          "description": "Sandbox root for generated files and save_path. Defaults to the current working directory.",
           "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MCP_NPM_VERSION",
+          "description": "Override the @stabgan/openrouter-mcp-multimodal npm release the uvx launcher runs. Defaults to the launcher's own version.",
+          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_INPUT_DIR",
-          "description": "Local read sandbox for analyze_* file paths. Falls back to OPENROUTER_OUTPUT_DIR, then cwd.",
+          "description": "Local read sandbox for analyze_* and reference image paths. Falls back to OPENROUTER_OUTPUT_DIR, then cwd.",
           "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_STATE_DIR",
+          "description": "Directory for async chat job state. Defaults to a per-user state directory.",
+          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
           "name": "OPENROUTER_ALLOW_UNSAFE_PATHS",
-          "description": "Set to 1 to disable input/output path sandboxes (legacy v2 behavior).",
+          "description": "Set to 1 to disable input/output path sandboxes (discouraged, honoured only from the real process environment).",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_INLINE_MAX_BYTES",
-          "description": "Global inline media ceiling (bytes) for tool results when save_path is unset. Default 1048576 (1 MiB).",
+          "name": "OPENROUTER_BASE_URL",
+          "description": "OpenRouter-compatible API root. Defaults to https://openrouter.ai/api/v1 (process environment only).",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_IMAGE_INLINE_MAX_BYTES",
-          "description": "Image inline ceiling (bytes). Falls back to OPENROUTER_INLINE_MAX_BYTES.",
+          "name": "OPENROUTER_SESSION_BUDGET_USD",
+          "description": "Refuse further paid calls once this session has spent more than this many USD. 0 disables.",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_AUDIO_INLINE_MAX_BYTES",
-          "description": "Audio inline ceiling (bytes). Falls back to OPENROUTER_INLINE_MAX_BYTES.",
+          "name": "OPENROUTER_MAX_TOKENS",
+          "description": "Default max_completion_tokens for chat_completion when unset in the request.",
           "isRequired": false,
+          "isSecret": false,
           "format": "string"
         },
         {
-          "name": "OPENROUTER_VIDEO_INLINE_MAX_BYTES",
-          "description": "Video inline ceiling (bytes). Default 10485760 (10 MiB).",
+          "name": "OPENROUTER_LOG_LEVEL",
+          "description": "Server log level: error, warn, info, or debug.",
           "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_CACHE_RESPONSES",
+          "description": "Send X-OpenRouter-Cache: true on cacheable calls unless overridden per request.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MODEL_CACHE_TTL_MS",
+          "description": "Model catalog cache TTL in milliseconds. Default 3600000 (1 hour).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_IMAGE_BYTES",
+          "description": "Maximum image input size in bytes. Default 20971520 (20 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_AUDIO_BYTES",
+          "description": "Maximum audio input size in bytes. Default 26214400 (25 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_VIDEO_BYTES",
+          "description": "Maximum video input size in bytes. Default 104857600 (100 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_INLINE_IMAGE_BYTES",
+          "description": "Largest image returned inline; larger results are saved to disk. Default 1048576 (1 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_INLINE_AUDIO_BYTES",
+          "description": "Largest audio returned inline; larger results are saved to disk. Default 1048576 (1 MiB).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "OPENROUTER_MAX_RESULT_TEXT_CHARS",
+          "description": "Cap text in tool results (characters). Default 512000.",
+          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         }
       ]

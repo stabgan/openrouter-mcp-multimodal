@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Smoke test: spawn the MCP server, send a ListTools request over stdio,
  * print the tool names + annotations. Exits non-zero if the server doesn't
@@ -7,7 +7,7 @@
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const proc = spawn('node', ['dist/index.js'], {
+const proc = spawn('bun', ['dist/index.js'], {
   env: { ...process.env, OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY ?? 'sk-or-v1-smoke' },
   stdio: ['pipe', 'pipe', 'pipe'],
 });

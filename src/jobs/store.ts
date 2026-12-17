@@ -1,0 +1,190 @@
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { ErrorCode, ToolError } from '../errors.ts';
+import { writeAtomic } from '../io/sandbox.ts';
+import { log } from '../log.ts';
+
+export type JobState = 'running' | 'completed' | 'failed' | 'cancelled' | 'outcome_unknown';
+const JOB_STATES = new Set<string>([
+  'running',
+  'completed',
+  'failed',
+  'cancelled',
+  'outcome_unknown',
+]);
+
+export interface JobRecord {
+  id: string;
+  state: JobState;
+  created_at: string;
+  updated_at: string;
+  /** The process running the job. Only the owner writes while the job is running. */
+  owner: { pid: number; boot: string };
+  /** The owner renews this while it is alive. Past it, a running job is presumed dead. */
+  lease_until: number;
+  /** What was asked, for the caller's reference (model, tool). Never the prompt. */
+  request: Record<string, unknown>;
+  result?: { text?: string; data?: Record<string, unknown>; meta?: Record<string, unknown> };
+  error?: { code: string; message: string };
+}
+
+const ID = /^chat_[A-Za-z0-9_-]{1,128}$/;
+const LEASE_MS = 60_000;
+const HEARTBEAT_MS = 20_000;
+const RETENTION_MS = 7 * 24 * 3600_000;
+const MAX_RUNNING = 20;
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Async chat jobs, one JSON file per job in a per-user state directory.
+ *
+ * Disk is the source of truth, written by rename so a reader never sees a torn
+ * file. A job whose owner died is reported as `outcome_unknown` and is never run
+ * again: the request may have completed upstream and been billed.
+ */
+export class JobStore {
+  private readonly boot = Bun.randomUUIDv7();
+  private readonly running = new Map<string, { record: JobRecord; abort: AbortController }>();
+  private heartbeat: ReturnType<typeof setInterval> | null = null;
+  private swept = false;
+  private dirReady = false;
+
+  constructor(
+    private readonly dir: string,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  private file(id: string): string {
+    if (!ID.test(id)) throw new ToolError(ErrorCode.INVALID_INPUT, 'Invalid job_id.');
+    return path.join(this.dir, `${id}.json`);
+  }
+
+  private async write(record: JobRecord): Promise<void> {
+    record.updated_at = new Date(this.now()).toISOString();
+    if (!this.dirReady) {
+      await fs.mkdir(this.dir, { recursive: true, mode: 0o700 });
+      this.dirReady = true;
+    }
+    await writeAtomic(this.file(record.id), JSON.stringify(record));
+  }
+
+  /** Delete finished jobs older than the retention period. Runs once per process. */
+  private async sweep(): Promise<void> {
+    if (this.swept) return;
+    this.swept = true;
+    const names = await fs.readdir(this.dir).catch(() => [] as string[]);
+    await Promise.all(
+      names.map(async (name) => {
+        const full = path.join(this.dir, name);
+        const stat = await fs.stat(full).catch(() => null);
+        if (stat && this.now() - stat.mtimeMs > RETENTION_MS) await fs.rm(full, { force: true });
+      }),
+    );
+  }
+
+  /**
+   * Start `work` in the background and return its job record at once.
+   * `work` receives a signal that aborts when the job is cancelled.
+   */
+  async start(
+    request: Record<string, unknown>,
+    work: (signal: AbortSignal) => Promise<NonNullable<JobRecord['result']>>,
+  ): Promise<JobRecord> {
+    if (this.running.size >= MAX_RUNNING) {
+      throw new ToolError(
+        ErrorCode.RATE_LIMITED,
+        `${MAX_RUNNING} jobs are already running in this session. Wait for one to finish.`,
+        { retryable: true },
+      );
+    }
+    void this.sweep().catch(() => {});
+    const at = new Date(this.now()).toISOString();
+    const record: JobRecord = {
+      id: `chat_${Bun.randomUUIDv7()}`,
+      state: 'running',
+      created_at: at,
+      updated_at: at,
+      owner: { pid: process.pid, boot: this.boot },
+      lease_until: this.now() + LEASE_MS,
+      request,
+    };
+    await this.write(record);
+    const abort = new AbortController();
+    this.running.set(record.id, { record, abort });
+    this.heartbeat ??= setInterval(() => void this.renew(), HEARTBEAT_MS);
+    this.heartbeat.unref?.();
+
+    void work(abort.signal)
+      .then((result) => this.finish(record, { state: 'completed', result }))
+      .catch((err: unknown) =>
+        this.finish(record, {
+          state: abort.signal.aborted ? 'cancelled' : 'failed',
+          error: {
+            code: err instanceof ToolError ? err.code : ErrorCode.INTERNAL,
+            message: err instanceof Error ? err.message : String(err),
+          },
+        }),
+      );
+    return record;
+  }
+
+  private async finish(record: JobRecord, patch: Partial<JobRecord>): Promise<void> {
+    Object.assign(record, patch);
+    this.running.delete(record.id);
+    if (this.running.size === 0 && this.heartbeat) {
+      clearInterval(this.heartbeat);
+      this.heartbeat = null;
+    }
+    // The in-memory copy is already final; a failed write only costs durability.
+    await this.write(record).catch((err: unknown) =>
+      log('error', 'job.persist_failed', { job_id: record.id, err: String(err) }),
+    );
+  }
+
+  private async renew(): Promise<void> {
+    for (const { record } of this.running.values()) {
+      record.lease_until = this.now() + LEASE_MS;
+      await this.write(record).catch(() => {});
+    }
+  }
+
+  /** Read a job. A running job whose owner is gone becomes `outcome_unknown`. */
+  async get(id: string): Promise<JobRecord | null> {
+    const mine = this.running.get(id);
+    if (mine) return mine.record;
+    const file = Bun.file(this.file(id));
+    if (!(await file.exists()) || file.size > MAX_FILE_BYTES) return null;
+    let record: JobRecord;
+    try {
+      record = (await file.json()) as JobRecord;
+    } catch {
+      return null;
+    }
+    if (record?.id !== id || !record.state) return null;
+    if (!JOB_STATES.has(record.state)) return null;
+    if (
+      record.state === 'running' &&
+      !(typeof record.lease_until === 'number' && record.lease_until >= this.now())
+    ) {
+      record.state = 'outcome_unknown';
+      record.error = {
+        code: ErrorCode.OUTCOME_UNKNOWN,
+        message:
+          'The server process running this job stopped before it finished. The request may have been billed. Start it again if you still need the result.',
+      };
+      await this.write(record).catch(() => {});
+    }
+    return record;
+  }
+
+  /** Abort a job this process is running. Upstream may still bill for it. */
+  cancel(id: string): boolean {
+    const mine = this.running.get(id);
+    mine?.abort.abort();
+    return Boolean(mine);
+  }
+
+  get runningCount(): number {
+    return this.running.size;
+  }
+}

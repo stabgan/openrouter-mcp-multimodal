@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * End-to-end smoke test against a live OpenRouter API.
  *
@@ -7,11 +7,10 @@
  * and records the outcome. Failures are collected so one bad tool doesn't
  * abort the whole run.
  *
- * Usage:  node scripts/live-e2e.mjs [--only=tool1,tool2] [--skip=tool3]
+ * Usage:  bun scripts/live-e2e.mjs [--only=tool1,tool2] [--skip=tool3]
  *
  * Output:  ./.mcp-smoke-output/ (gitignored) — saved media plus a JSON log.
  */
-import 'dotenv/config';
 import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -103,7 +102,7 @@ class McpClient {
 }
 
 async function bootServer() {
-  const proc = spawn('node', ['dist/index.js'], {
+  const proc = spawn('bun', ['dist/index.js'], {
     env: {
       ...process.env,
       OPENROUTER_INPUT_DIR: process.cwd(),
@@ -359,7 +358,7 @@ try {
       await fs.access(file);
     } catch {
       const { spawnSync } = await import('node:child_process');
-      spawnSync('node', ['scripts/make-tiny-mp4.mjs', file], {
+      spawnSync('bun', ['scripts/make-tiny-mp4.mjs', file], {
         stdio: ['ignore', 'inherit', 'inherit'],
       });
     }
