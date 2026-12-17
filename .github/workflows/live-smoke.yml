@@ -19,6 +19,7 @@ concurrency:
 jobs:
   live:
     if: github.ref == 'refs/heads/main' && inputs.confirm_spend == true
+    environment: live-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

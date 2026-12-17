@@ -52,7 +52,23 @@ function compressIPv6(groups: number[]): string {
 }
 
 describe('property: path sandbox', () => {
-  const SECRETS = new Set(['.env', '.git', '.ssh', '.npmrc']);
+  const SECRETS = new Set([
+    '.env',
+    '.env.local',
+    '.git',
+    '.ssh',
+    '.npmrc',
+    '.netrc',
+    '.pgpass',
+    'id_rsa',
+    'id_ed25519',
+    'cert.pem',
+    'api.key',
+    'credentials.json',
+    'store.p12',
+    'release.pfx',
+    'app.keystore',
+  ]);
 
   test('random paths either fail or stay inside the root without secrets', async () => {
     const h = harness();
@@ -89,6 +105,14 @@ describe('property: path sandbox', () => {
       expect(resolved === h.dir || resolved.startsWith(`${h.dir}${path.sep}`)).toBe(true);
       const segments = path.relative(h.dir, resolved).split(path.sep);
       expect(segments.filter((s) => SECRETS.has(s))).toEqual([]);
+    }
+    for (const secret of SECRETS) {
+      await expect(resolveInputPath(secret, h.cfg)).rejects.toMatchObject({
+        code: ErrorCode.UNSAFE_PATH,
+      });
+      await expect(resolveInputPath(`safe/${secret}`, h.cfg)).rejects.toMatchObject({
+        code: ErrorCode.UNSAFE_PATH,
+      });
     }
     for (const bad of ['a\0b', 'x'.repeat(5000)]) {
       await expect(resolveInputPath(bad, h.cfg)).rejects.toMatchObject({

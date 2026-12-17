@@ -14,15 +14,26 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = path.join(root, 'dist');
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-const MAX_STARTUP_MS = Number(process.env.BENCH_MAX_STARTUP_MS) || 80;
-const MAX_ENTRY_KB = Number(process.env.BENCH_MAX_ENTRY_KB) || 64;
-const MAX_TOTAL_KB = Number(process.env.BENCH_MAX_TOTAL_KB) || 400;
-const MAX_BUILD_MS = Number(process.env.BENCH_MAX_BUILD_MS) || 3000;
-const RUNS = Number(process.env.BENCH_RUNS) || 12;
+function envNumber(name, fallback, min, integer = false) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < min || (integer && !Number.isInteger(value))) {
+    throw new Error(`${name} must be a ${integer ? 'finite integer' : 'finite number'} >= ${min}`);
+  }
+  return value;
+}
+
+const MAX_STARTUP_MS = envNumber('BENCH_MAX_STARTUP_MS', 80, 0);
+const MAX_ENTRY_KB = envNumber('BENCH_MAX_ENTRY_KB', 64, 0);
+const MAX_TOTAL_KB = envNumber('BENCH_MAX_TOTAL_KB', 400, 0);
+const MAX_BUILD_MS = envNumber('BENCH_MAX_BUILD_MS', 3000, 0);
+const RUNS = envNumber('BENCH_RUNS', 12, 1, true);
 const WARMUP = 2;
 const BUILD_RUNS = 3;
 
 function median(values) {
+  if (values.length === 0) throw new Error('median requires at least one value');
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
@@ -75,6 +86,11 @@ async function measureStartup() {
           if (!line.trim()) continue;
           const msg = JSON.parse(line);
           if (msg.id === 1 && !initialized) {
+            if (!msg.result?.serverInfo || !msg.result?.protocolVersion) {
+              clearTimeout(timer);
+              reject(new Error('benchmark initialize returned an error or invalid result'));
+              return;
+            }
             initialized = true;
             handshakeMs = performance.now() - started;
             listTimer = performance.now();
@@ -82,6 +98,11 @@ async function measureStartup() {
               `${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' })}\n`,
             );
           } else if (msg.id === 2) {
+            if (!Array.isArray(msg.result?.tools) || msg.result.tools.length === 0) {
+              clearTimeout(timer);
+              reject(new Error('benchmark tools/list returned an error or no tools'));
+              return;
+            }
             totalMs = performance.now() - started;
             clearTimeout(timer);
             resolve();

@@ -65,7 +65,10 @@ export async function resolveInputPath(input: string, cfg: Config): Promise<stri
     );
   }
   const relative = path.relative(root, real).split(path.sep);
-  if (relative.some((s) => SECRET_NAME.test(s) || SECRET_SEGMENT.has(s))) {
+  if (
+    SECRET_NAME.test(path.basename(real)) ||
+    relative.some((s) => SECRET_NAME.test(s) || SECRET_SEGMENT.has(s))
+  ) {
     throw unsafe('Input path looks like a credentials file and will not be read.');
   }
   return real;

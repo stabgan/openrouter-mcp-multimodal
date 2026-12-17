@@ -104,10 +104,14 @@ function prepareEnv(): { dir: string; env: Record<string, string> } {
   const env = {
     ...Object.fromEntries(
       Object.entries(process.env).filter(
-        (entry): entry is [string, string] => entry[1] !== undefined,
+        (entry): entry is [string, string] =>
+          entry[1] !== undefined &&
+          !entry[0].startsWith('OPENROUTER_') &&
+          entry[0] !== 'DEFAULT_MODEL',
       ),
     ),
     OPENROUTER_API_KEY: 'sk-or-v1-test',
+    OPENROUTER_DEFAULT_MODEL: 'openrouter/free',
     OPENROUTER_BASE_URL: baseUrl,
     OPENROUTER_INPUT_DIR: dir,
     OPENROUTER_OUTPUT_DIR: dir,
@@ -227,6 +231,8 @@ describe('official MCP client', () => {
     slowAborted = new Promise<void>((resolve) => {
       slowAbortedResolve = resolve;
     });
+    let startTimer: ReturnType<typeof setTimeout> | undefined;
+    let abortTimer: ReturnType<typeof setTimeout> | undefined;
     try {
       const controller = new AbortController();
       const pending = session.client.callTool(
@@ -241,21 +247,23 @@ describe('official MCP client', () => {
       );
       await Promise.race([
         slowStarted,
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('request never started')), 5000),
-        ),
+        new Promise((_, reject) => {
+          startTimer = setTimeout(() => reject(new Error('request never started')), 5000);
+        }),
       ]);
       controller.abort('test cancellation');
       await expect(pending).rejects.toBeDefined();
       await Promise.race([
         slowAborted,
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('upstream fetch was not aborted')), 5000),
-        ),
+        new Promise((_, reject) => {
+          abortTimer = setTimeout(() => reject(new Error('upstream fetch was not aborted')), 5000);
+        }),
       ]);
       const listed = await session.client.listTools();
       expect(listed.tools).toHaveLength(expectedTools.length);
     } finally {
+      clearTimeout(startTimer);
+      clearTimeout(abortTimer);
       await session.cleanup();
     }
   });

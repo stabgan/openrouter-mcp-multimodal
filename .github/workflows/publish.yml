@@ -236,6 +236,7 @@ jobs:
           format: cyclonedx-json
           output-file: sbom.cdx.json
           upload-artifact: false
+          upload-release-assets: false
 
       - name: Attest build provenance for dist and Python distributions
         uses: actions/attest-build-provenance@v4.2.2

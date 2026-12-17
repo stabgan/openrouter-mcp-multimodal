@@ -65,7 +65,7 @@ Pushing to `main` runs CI only; it does **not** publish. A `v*` tag push trigger
 | [`publish.yml`](../.github/workflows/publish.yml)       | tag `v*` or dispatch                                | Tag/version verify, full CI, npm OIDC provenance, PyPI Trusted Publishing + PEP 740, multi-arch Docker Hub/GHCR + provenance/SBOM + cosign, build provenance, CycloneDX SBOM, GitHub Release |
 | [`live-smoke.yml`](../.github/workflows/live-smoke.yml) | manual dispatch on `main` with `confirm_spend=true` | One free-model live chat call under a $0.02 session budget and 32-token cap                                                                                                                  |
 
-Repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (Docker push); `OPENROUTER_API_KEY` for the optional live smoke only. npm uses GitHub OIDC trusted publishing; PyPI uses Trusted Publishing (register owner `stabgan`, repo `openrouter-mcp-multimodal`, workflow `publish.yml`).
+Repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (Docker push); `OPENROUTER_API_KEY` for the optional live smoke only. npm uses GitHub OIDC trusted publishing; PyPI uses Trusted Publishing (register owner `stabgan`, repo `openrouter-mcp-multimodal`, workflow `publish.yml`). The live-smoke job uses the `live-smoke` GitHub environment; configure required reviewers there to gate the secret before any spend.
 
 ## Verification and published digests
 
@@ -89,7 +89,7 @@ gh attestation verify dist/index.js --repo stabgan/openrouter-mcp-multimodal
 gh attestation verify mcp_server_openrouter_multimodal-*.whl --repo stabgan/openrouter-mcp-multimodal
 ```
 
-Docker base images (`oven/bun:1.4-alpine`) are pinned to the digest above in both build stages.
+Both Docker build stages pin `oven/bun:1.4-alpine` to `sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b`.
 
 Performance guard (`scripts/bench.mjs`, part of `bun run ci`): median startup initialize + `tools/list` ≤80 ms, entry bundle ≤64 KB, total bundle ≤400 KB, build ≤3 s. Raise a bound only with a deliberate performance decision; override for local experiments with `BENCH_MAX_*` env vars.
 

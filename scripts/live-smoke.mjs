@@ -17,9 +17,10 @@ if (!apiKey) {
   console.error('OPENROUTER_API_KEY is required for the live smoke.');
   process.exit(2);
 }
-const budgetUsd = Math.min(Number(process.env.OPENROUTER_SMOKE_BUDGET_USD) || 0.02, 0.05);
-if (!(budgetUsd > 0)) {
-  console.error('OPENROUTER_SMOKE_BUDGET_USD must be positive.');
+const rawBudget = process.env.OPENROUTER_SMOKE_BUDGET_USD;
+const budgetUsd = rawBudget === undefined || rawBudget === '' ? 0.02 : Number(rawBudget);
+if (!Number.isFinite(budgetUsd) || budgetUsd <= 0 || budgetUsd > 0.02) {
+  console.error('OPENROUTER_SMOKE_BUDGET_USD must be > 0 and <= 0.02.');
   process.exit(2);
 }
 
