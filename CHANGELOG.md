@@ -1,21 +1,43 @@
 ## [6.1.0] — 2026-12-17
 
+The lean, fast release: a smaller codebase, a 2.8x faster server handshake, and stronger agent steering across all tools.
+
+### Highlights
+
+* **~17 ms median startup** (initialize + `tools/list`), down from ~47 ms — a split Bun bundle loads tool specs and runtime code lazily on the first tool call.
+* **Lean repository** — 75 tracked files instead of 266: dead scripts, generated metrics, stale plans and duplicated helper modules removed; source consolidated into 24 focused files.
+* **Better agent tool selection** — server-level routing instructions returned from `initialize`, plus sharper per-tool descriptions with defaults, alternatives and size guidance.
+* **Modern OpenRouter surface** — `get_generation`, web-search server tool options, catalog expiration warnings and `/key` status in `health_check`.
+* **No MCP SDK runtime dependency** — a minimal lazy-loaded stdio JSON-RPC transport with protocol cancellation and progress notifications.
+
 ### Features
 
-* Added server-level tool routing instructions returned from `initialize`, and sharper per-tool descriptions with defaults, alternatives and size guidance for agents.
-* Added `get_generation`, web-search server tool options, catalog expiration warnings and `/key` status in `health_check`.
-* Added a lazy-loaded stdio JSON-RPC transport with protocol cancellation and progress notifications; removed the MCP SDK runtime dependency.
+* Added server-level tool routing instructions and refined tool descriptions for modern agents.
+* Added `get_generation`, OpenRouter web-search server-tool options, catalog expiration warnings and `/key` status in `health_check`.
+* Added a lazy-loaded stdio JSON-RPC transport with cancellation and progress notifications; removed the MCP SDK runtime dependency.
+* Manual, tag-driven release pipeline builds once per tag and publishes npm (OIDC), PyPI (Trusted Publishing), multi-arch Docker Hub/GHCR and the GitHub Release.
 
 ### Performance
 
-* Startup initialize + `tools/list` median dropped from ~47 ms to ~17 ms through a split bundle and loading tool/runtime modules only on the first tool call.
-* Bundle entry is 56 KB with lazy chunks; build remains ~10 ms and CI publishes once per tag.
-* Reduced media copies (lazy data-URL decode, offset-safe base64 reuse, conditional whitespace strip), parallelized multi-image delivery and precomputed tool schemas at build time.
+* Startup initialize + `tools/list` median dropped from ~47 ms to ~17 ms via the split bundle and lazy runtime/tool loading.
+* Bundle entry is about 56 KB with lazy chunks; build completes in ~10 ms; tool schemas are precomputed at build time into `src/tool-list.json`.
+* Reduced media copies through lazy data-URL decoding, offset-safe base64 reuse and conditional whitespace stripping; multi-image delivery runs in parallel.
+* Warm model catalog lookups come from a disk-backed cache (~1 ms) instead of a `/models` network round trip.
+
+### Security
+
+* Session budget gating serializes paid calls so concurrent requests cannot exceed `OPENROUTER_SESSION_BUDGET_USD`.
+* State-directory symlink and `save_path` protections prevent writing into async job state.
+* Undecodable images are rejected locally and never uploaded, including reference images and video frames.
+* Dotenv files may supply only the API key, default model names and log level; sandbox roots, endpoint settings and limits come only from real process environment variables.
+* SSRF-guarded remote media fetching with pinned DNS, private-range blocking, redirect checks and decompressed size caps; ambiguous paid POSTs are never auto-retried.
+* Updated `pypa/gh-action-pypi-publish` to 1.14.3 for GHSA-5xjx-3w67-w9x9 and cleared CodeQL alerts in changelog extraction.
 
 ### Fixes
 
-* Tightened session budget gating, state-directory symlink protection, image decode validation and TTS defaults from 6.0.0.
-* Updated release workflow to build once per tag, cleaned up unused scripts/docs, and refreshed version metadata.
+* Corrected TTS defaults (`hexgrad/kokoro-82m`, voice `af_alloy`, PCM wrapped as WAV).
+* Tightened image decode validation and refreshed version metadata across npm, PyPI, Docker, GHCR and docs.
+* Fixed and re-verified all published release channels from fresh install directories.
 
 ## [6.0.0] — 2026-12-17
 

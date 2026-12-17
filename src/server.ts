@@ -1,15 +1,14 @@
 import path from 'node:path';
 import type { z } from 'zod';
-import { realClock, type Clock } from './clock.ts';
 import type { Config } from './config.ts';
 import type { NetOptions } from './io/fetch-guard.ts';
 import { ErrorCode, ToolError, errorResult } from './errors.ts';
 import { JobStore } from './jobs/store.ts';
-import { log } from './log.ts';
+import { log } from './errors.ts';
 import type { CallToolResult, Ctx, Services, Tool, ToolOutput } from './registry.ts';
 import { capText } from './results.ts';
 import { Catalog } from './upstream/catalog.ts';
-import { OpenRouter } from './upstream/client.ts';
+import { OpenRouter, realClock, type Clock } from './upstream/client.ts';
 
 export function createServices(
   cfg: Config,

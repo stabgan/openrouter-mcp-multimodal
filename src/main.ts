@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { loadConfig } from './config.ts';
-import { log, setLogLevel } from './log.ts';
+import { log, setLogLevel } from './errors.ts';
 import { serveStdio, toolCount } from './stdio.ts';
 
 function fatal(kind: string, err: unknown): never {

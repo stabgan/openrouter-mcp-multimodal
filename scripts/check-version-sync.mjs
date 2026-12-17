@@ -7,25 +7,18 @@ function read(relPath) {
 }
 
 const { version: pkgVersion } = JSON.parse(read('../package.json'));
-const manifest = JSON.parse(read('../.release-please-manifest.json'));
 const versionTs = read('../src/version.ts');
 const serverJson = JSON.parse(read('../server.json'));
 const pyproject = read('../python/pyproject.toml');
 const pyInit = read('../python/mcp_server_openrouter_multimodal/__init__.py');
-const smithery = read('../smithery.yaml');
 const changelog = read('../CHANGELOG.md');
 const pinnedDocs = [
   ['README.md', read('../README.md')],
   ['python/README.md', read('../python/README.md')],
-  ['llms.txt', read('../llms.txt')],
   ['.env.example', read('../.env.example')],
 ];
 
 const errors = [];
-
-if (manifest['.'] !== pkgVersion) {
-  errors.push(`.release-please-manifest.json .=${manifest['.']} (expected ${pkgVersion})`);
-}
 
 const tsMatch = versionTs.match(/\bVERSION\s*=\s*['"]([^'"]+)['"]/);
 if (!tsMatch) {
@@ -63,13 +56,6 @@ if (!pyInitMatch) {
   errors.push(
     `python/mcp_server_openrouter_multimodal/__init__.py __version__=${pyInitMatch[1]} (expected ${pkgVersion})`,
   );
-}
-
-const smitheryMatch = smithery.match(/^version:\s*(\S+)/m);
-if (!smitheryMatch) {
-  errors.push('smithery.yaml: could not parse version');
-} else if (smitheryMatch[1] !== pkgVersion) {
-  errors.push(`smithery.yaml version=${smitheryMatch[1]} (expected ${pkgVersion})`);
 }
 
 const changelogMatch = changelog.match(/^## \[([^\]]+)\]/m);

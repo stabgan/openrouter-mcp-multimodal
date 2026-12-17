@@ -4,10 +4,10 @@ import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import type { CallToolResult } from '../src/registry.ts';
 export type { CallToolResult };
-import type { Clock } from '../src/clock.ts';
+import type { Clock } from '../src/upstream/client.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import type { NetOptions } from '../src/io/fetch-guard.ts';
-import { sink } from '../src/log.ts';
+import { sink } from '../src/errors.ts';
 import type { Services, Tool } from '../src/registry.ts';
 import { callTool, createServices } from '../src/server.ts';
 

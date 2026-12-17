@@ -56,5 +56,3 @@ OPENROUTER_OUTPUT_DIR=./output   # save_path writes
 | DNS rebinding SSRF | — | **4.8.0** | Connect-time DNS re-resolution could bypass pre-flight SSRF checks; mitigated by IP-pinned HTTP(S) fetches. No public GHSA filed. |
 | Secret-file upload and raw image fallback | — | **6.0.0** | Inputs are size-capped, magic-byte sniffed, secret names denied, and undecodable bytes are never sent upstream. |
 | Double billing on ambiguous paid retry | — | **6.0.0** | Retries at the single HTTP client are limited to provably unsent failures. |
-
-Post-mortem for the analyze-path issue: [`docs/solutions/security-issues/analyze-path-traversal-ghsa-3q7p-736f-x44v.md`](docs/solutions/security-issues/analyze-path-traversal-ghsa-3q7p-736f-x44v.md).
