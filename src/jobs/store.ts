@@ -47,6 +47,7 @@ const MAX_FILE_BYTES = 8 * 1024 * 1024;
 export class JobStore {
   private readonly boot = Bun.randomUUIDv7();
   private readonly running = new Map<string, { record: JobRecord; abort: AbortController }>();
+  private readonly finishing = new Set<string>();
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private swept = false;
   private dirReady = false;
@@ -131,21 +132,28 @@ export class JobStore {
   }
 
   private async finish(record: JobRecord, patch: Partial<JobRecord>): Promise<void> {
-    Object.assign(record, patch);
-    // Keep the final record readable in memory until it is on disk so concurrent polls
-    // never fall through to a missing or stale file. A failed write only costs durability.
-    await this.write(record).catch((err: unknown) =>
-      log('error', 'job.persist_failed', { job_id: record.id, err: String(err) }),
-    );
-    this.running.delete(record.id);
-    if (this.running.size === 0 && this.heartbeat) {
-      clearInterval(this.heartbeat);
-      this.heartbeat = null;
+    this.finishing.add(record.id);
+    // Persist a final copy before making it visible in memory, so another process
+    // never reads a stale running file after this one has reported the job finished.
+    const final: JobRecord = { ...record, ...patch };
+    try {
+      await this.write(final).catch((err: unknown) =>
+        log('error', 'job.persist_failed', { job_id: record.id, err: String(err) }),
+      );
+    } finally {
+      Object.assign(record, final);
+      this.running.delete(record.id);
+      this.finishing.delete(record.id);
+      if (this.running.size === 0 && this.heartbeat) {
+        clearInterval(this.heartbeat);
+        this.heartbeat = null;
+      }
     }
   }
 
   private async renew(): Promise<void> {
-    for (const { record } of this.running.values()) {
+    for (const [id, { record }] of this.running) {
+      if (this.finishing.has(id)) continue;
       record.lease_until = this.now() + LEASE_MS;
       await this.write(record).catch(() => {});
     }
