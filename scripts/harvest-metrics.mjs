@@ -21,6 +21,7 @@ const TODAY = new Date().toISOString().slice(0, 10);
 const ROOT = process.cwd();
 const SNAPSHOT_DIR = path.join(ROOT, 'metrics', 'snapshots');
 const HISTORY_PATH = path.join(ROOT, 'metrics', 'history.csv');
+const BADGES_DIR = path.join(ROOT, 'metrics', 'badges');
 
 const CSV_COLUMNS = [
   'date',
@@ -274,6 +275,39 @@ async function updateHistory(snapshot) {
   await fs.writeFile(HISTORY_PATH, `${filtered.join('\n')}\n`);
 }
 
+async function writeBadges(snapshot) {
+  const fmt = new Intl.NumberFormat('en-US');
+  const badges = {
+    npm: {
+      label: 'npm all-time downloads',
+      message: fmt.format(snapshot.npm.alltime_downloads),
+      color: 'cb3837',
+    },
+    pypi: {
+      label: 'PyPI all-time downloads',
+      message: fmt.format(snapshot.pypi.alltime_downloads),
+      color: '3775A9',
+    },
+    docker: {
+      label: 'Docker Hub pulls',
+      message: fmt.format(snapshot.docker.pull_count),
+      color: '2496ed',
+    },
+    total: {
+      label: 'total downloads',
+      message: fmt.format(snapshot.totals.downloads_alltime),
+      color: 'brightgreen',
+    },
+  };
+  await fs.mkdir(BADGES_DIR, { recursive: true });
+  for (const [name, badge] of Object.entries(badges)) {
+    await fs.writeFile(
+      path.join(BADGES_DIR, `${name}.json`),
+      `${JSON.stringify({ schemaVersion: 1, ...badge })}\n`,
+    );
+  }
+}
+
 async function main() {
   const [npm, pypi, docker, github] = await Promise.all([
     harvestNpm(),
@@ -300,6 +334,7 @@ async function main() {
   const snapshotPath = path.join(SNAPSHOT_DIR, `${TODAY}.json`);
   await fs.writeFile(snapshotPath, `${JSON.stringify(snapshot, null, 2)}\n`);
   await updateHistory(snapshot);
+  await writeBadges(snapshot);
   console.log(
     JSON.stringify({
       date: TODAY,

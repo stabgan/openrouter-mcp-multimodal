@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-17T20:10:14.926Z",
+  "captured_at": "2026-12-17T21:12:02.923Z",
   "date": "2026-12-17",
   "npm": {
     "pkg": "@stabgan/openrouter-mcp-multimodal",
@@ -2891,7 +2891,7 @@
   },
   "docker": {
     "repo": "stabgan/openrouter-mcp-multimodal",
-    "pull_count": 33401,
+    "pull_count": 33404,
     "star_count": 0,
     "last_updated": "2026-12-17T16:54:49.093307Z",
     "date_registered": "2026-03-28T10:06:21.068467Z",
@@ -2957,7 +2957,7 @@
     "open_issues": 0,
     "size_kb": 5149,
     "created_at": "2025-03-26T16:49:03Z",
-    "pushed_at": "2026-12-17T19:39:14Z",
+    "pushed_at": "2026-12-17T21:11:07Z",
     "clones_14d": {
       "total": 944,
       "unique": 258,
@@ -3750,7 +3750,7 @@
     ]
   },
   "totals": {
-    "downloads_alltime": 66117,
+    "downloads_alltime": 66120,
     "npm_pypi_month": 2871,
     "npm_pypi_day": 356
   }
