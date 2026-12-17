@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { writeAtomic } from '../io/sandbox.ts';
+import { parseJson } from '../json.ts';
 import type { OpenRouter } from './client.ts';
 
 export interface Model {
@@ -83,9 +84,7 @@ export class Catalog {
     try {
       const file = Bun.file(this.cachePath);
       if (!(await file.exists()) || file.size > MAX_CACHE_BYTES) return;
-      const parsed = JSON.parse(await file.text(), (key, value) =>
-        key === '__proto__' ? undefined : value,
-      ) as { savedAt?: unknown; models?: unknown };
+      const parsed = parseJson(await file.text()) as { savedAt?: unknown; models?: unknown };
       if (typeof parsed.savedAt !== 'number' || !Number.isFinite(parsed.savedAt)) return;
       if (parsed.savedAt > this.now() + MAX_CLOCK_SKEW_MS || !Array.isArray(parsed.models)) return;
       const models = parsed.models.filter(

@@ -1,35 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { deflateSync } from 'node:zlib';
 import { ErrorCode } from '../../src/errors.ts';
 import { sniff } from '../../src/io/media.ts';
 import { analyzeImage, generateImage } from '../../src/tools/image.ts';
-import { codeOf, harness, json, textOf } from '../helpers.ts';
-
-/** A valid PNG of flat colour, built from raw chunks because Bun.Image cannot take raw pixels. */
-function makePng(width = 32, height = 32, shade = 120): Uint8Array {
-  const chunk = (type: string, data: Uint8Array): Buffer => {
-    const body = Buffer.concat([Buffer.from(type), data]);
-    const out = Buffer.alloc(body.length + 8);
-    out.writeUInt32BE(data.length, 0);
-    body.copy(out, 4);
-    out.writeUInt32BE(Bun.hash.crc32(body), body.length + 4);
-    return out;
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header.set([8, 2, 0, 0, 0], 8); // 8-bit RGB
-  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, shade)]);
-  const raw = Buffer.concat(Array.from({ length: height }, () => row));
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', new Uint8Array()),
-  ]);
-}
+import { codeOf, harness, json, makePng, textOf } from '../helpers.ts';
 
 /** Request bodies are inspected loosely: the tests assert shape, not types. */
 type Body = Record<string, any>;

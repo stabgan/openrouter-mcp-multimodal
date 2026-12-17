@@ -10,9 +10,10 @@ import { harness as baseHarness, codeOf, json, textOf } from '../helpers.ts';
 const MP4 = new Uint8Array([
   0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 1, 2, 3, 4,
 ]);
-const PNG = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52,
-]);
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAL0lEQVR4nGOooDFgGLVgNIhGU9FoPhgtKkZL09H6YLTKHG1VjLaLRpuOFUMkHwAAC8SgTLgWlIcAAAAASUVORK5CYII=',
+  'base64',
+);
 const ID = 'gen-vid-1700000000-abcdefghij0123456789';
 const video = (body: Uint8Array = MP4, type = 'video/mp4'): Response =>
   new Response(body, { headers: { 'content-type': type } });

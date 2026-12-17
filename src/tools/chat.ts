@@ -179,11 +179,7 @@ async function complete(args: ChatArgs, ctx: Ctx, signal: AbortSignal) {
       session_id: args.session_id,
     },
   });
-  return render(
-    res,
-    model,
-    tools.some((t) => t.type === 'openrouter:web_search'),
-  );
+  return render(res, model, Boolean(webSearch));
 }
 
 export const chatCompletion = defineTool({

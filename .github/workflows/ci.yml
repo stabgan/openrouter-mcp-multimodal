@@ -43,19 +43,16 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      - name: Build
+        run: bun run build
+
   test:
     runs-on: ubuntu-latest
-    needs: checks
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Latest 1.x: exact lockfile.
-          - bun-version: '1.4.5'
-            install: bun install --frozen-lockfile
-          # Minimum supported (package.json engines.bun): Bun.Image arrived in the 1.4 line.
-          - bun-version: '1.4.0'
-            install: bun install --frozen-lockfile
+        # Latest 1.x and minimum supported (Bun.Image arrived in the 1.4 line).
+        bun-version: ['1.4.5', '1.4.0']
     steps:
       - uses: actions/checkout@v7
 
@@ -65,14 +62,12 @@ jobs:
 
       - run: |
           bun --version
-          ${{ matrix.install }}
-          bun run build
+          bun install --frozen-lockfile
           bun run test
 
   # One macOS job: the server runs on developer laptops.
   test-macos:
     runs-on: macos-latest
-    needs: checks
     steps:
       - uses: actions/checkout@v7
 
@@ -82,15 +77,12 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      - run: bun run build
-
       - run: bun run test
 
   # Builds the image on PRs so base-image and Dockerfile breakage surfaces here
   # rather than mid-release, where the docker job is gated behind a version tag.
   docker:
     runs-on: ubuntu-latest
-    needs: checks
     steps:
       - uses: actions/checkout@v7
 

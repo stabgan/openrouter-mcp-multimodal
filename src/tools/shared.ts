@@ -6,6 +6,9 @@ import type { Ctx } from '../registry.ts';
 /** Schema pieces shared by several tools. Every string and array has an upper bound. */
 export const modelId = z.string().trim().min(1).max(256);
 
+/** A media source (path, URL or data URL) bounded by its raw string cap. */
+export const mediaSource = (maxChars: number) => z.string().min(1).max(maxChars);
+
 export const savePath = z
   .string()
   .min(1)

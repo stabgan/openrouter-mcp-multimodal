@@ -56,6 +56,13 @@ export function isBlockedIPv4(ip: string): boolean {
   return false;
 }
 
+/** True when the IPv4 address held in two 16-bit groups is a blocked range. */
+function blocksEmbeddedIPv4(high: number, low: number): boolean {
+  const v4 = ((high << 16) >>> 0) | low;
+  const dotted = `${(v4 >>> 24) & 0xff}.${(v4 >>> 16) & 0xff}.${(v4 >>> 8) & 0xff}.${v4 & 0xff}`;
+  return isBlockedIPv4(dotted);
+}
+
 /** Expand an IPv6 literal to eight 16-bit groups, or null if invalid. */
 function expandIPv6(ip: string): number[] | null {
   const noZone = ip.includes('%') ? ip.split('%')[0]! : ip;
@@ -142,9 +149,7 @@ export function isBlockedIPv6(ip: string): boolean {
   }
 
   if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) {
-    const v4 = ((g6 << 16) >>> 0) | g7;
-    const dotted = `${(v4 >>> 24) & 0xff}.${(v4 >>> 16) & 0xff}.${(v4 >>> 8) & 0xff}.${v4 & 0xff}`;
-    return isBlockedIPv4(dotted);
+    return blocksEmbeddedIPv4(g6, g7);
   }
 
   // IPv4-translatable addresses (RFC 6145) — ::ffff:0:a.b.c.d
@@ -153,17 +158,11 @@ export function isBlockedIPv6(ip: string): boolean {
   // check an attacker-controlled DNS AAAA record could embed a private
   // IPv4 address in the translatable prefix and bypass the SSRF guard.
   if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0xffff && g5 === 0) {
-    const v4 = ((g6 << 16) >>> 0) | g7;
-    const dotted = `${(v4 >>> 24) & 0xff}.${(v4 >>> 16) & 0xff}.${(v4 >>> 8) & 0xff}.${v4 & 0xff}`;
-    return isBlockedIPv4(dotted);
+    return blocksEmbeddedIPv4(g6, g7);
   }
 
   if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
-    if (g6 !== 0 || g7 !== 0) {
-      const v4 = ((g6 << 16) >>> 0) | g7;
-      const dotted = `${(v4 >>> 24) & 0xff}.${(v4 >>> 16) & 0xff}.${(v4 >>> 8) & 0xff}.${v4 & 0xff}`;
-      return isBlockedIPv4(dotted);
-    }
+    if (g6 !== 0 || g7 !== 0) return blocksEmbeddedIPv4(g6, g7);
   }
 
   if ((g0 & 0xfe00) === 0xfc00) return true;
@@ -183,26 +182,18 @@ export function isBlockedIPv6(ip: string): boolean {
   if (g0 === 0x2001 && (g1 & 0xfff0) === 0x0010) return true;
   if (g0 === 0x2001 && (g1 & 0xfff0) === 0x0020) return true;
 
-  if (g0 === 0x2002) {
-    const v4 = ((g1 << 16) >>> 0) | g2;
-    const dotted = `${(v4 >>> 24) & 0xff}.${(v4 >>> 16) & 0xff}.${(v4 >>> 8) & 0xff}.${v4 & 0xff}`;
-    return isBlockedIPv4(dotted);
-  }
+  if (g0 === 0x2002) return blocksEmbeddedIPv4(g1, g2);
 
   // NAT64 Well-Known Prefix (RFC 6052) — 64:ff9b::/96
   // Embeds IPv4 in the last 32 bits; block if the embedded IPv4 is private.
   if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
-    const v4 = ((g6 << 16) >>> 0) | g7;
-    const dotted = `${(v4 >>> 24) & 0xff}.${(v4 >>> 16) & 0xff}.${(v4 >>> 8) & 0xff}.${v4 & 0xff}`;
-    return isBlockedIPv4(dotted);
+    return blocksEmbeddedIPv4(g6, g7);
   }
 
   // NAT64 Local-Use Prefix (RFC 8215) — 64:ff9b:1::/48
   // Same embedded-IPv4 position (last 32 bits); g3–g5 are subnet bits.
   if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0x0001) {
-    const v4 = ((g6 << 16) >>> 0) | g7;
-    const dotted = `${(v4 >>> 24) & 0xff}.${(v4 >>> 16) & 0xff}.${(v4 >>> 8) & 0xff}.${v4 & 0xff}`;
-    return isBlockedIPv4(dotted);
+    return blocksEmbeddedIPv4(g6, g7);
   }
 
   return false;

@@ -1,3 +1,37 @@
+## [6.0.0] — 2026-12-17
+
+### ⚠ BREAKING CHANGES
+
+* Rewrote the server runtime on **Bun ≥ 1.4** with a single-file bundle. Node.js, `sharp`, the `openai` SDK, `dotenv` and Vitest are removed; image handling uses built-in `Bun.Image`.
+* Former tool names `generate_image_dedicated`, `text_to_speech` and `generate_video_from_image` remain hidden aliases, while some removed optional parameters and the `search_models` result shape changed; see the README for current schemas.
+* Default text-to-speech now uses `hexgrad/kokoro-82m` with voice `af_alloy` and PCM output wrapped as WAV.
+
+### Features
+
+* Declarative zod tool registry with schema-derived MCP tools/list and one typed upstream HTTP client.
+* Durable file-backed async chat jobs with leases, atomic writes, cancellation and `outcome_unknown` recovery.
+* Model catalog disk cache with stale-while-revalidate, per-modality loading and Map-backed lookups.
+* Added `get_generation`, OpenRouter web-search server tool options, catalog expiration warnings, and `/key` status in `health_check`.
+
+### Security
+
+* Session budget now serializes paid calls so concurrent calls cannot exceed `OPENROUTER_SESSION_BUDGET_USD`.
+* `save_path` refuses symlinks resolving into the job state directory.
+* Undecodable images are rejected locally; undecodable bytes are never uploaded (including reference images and video frames).
+* Dotenv files may only supply the API key, default model names and log level; sandbox roots and endpoint settings come only from the real environment.
+* SSRF-guarded media fetching with pinned DNS, private-range blocking, redirect checks and size caps; ambiguous paid POSTs are never auto-retried.
+
+### Performance
+
+* Single-file Bun bundle builds in milliseconds and ships with only built-in runtime dependencies.
+* Catalog persistence removes the `/models` round trip on warm process starts.
+* CI jobs run in parallel and release builds are performed once per tag.
+
+### Fixes
+
+* Corrected default TTS model, voice and output format for current OpenRouter providers.
+* Updated live E2E script, version metadata and documentation for the Bun toolchain.
+
 # Changelog
 
 All notable changes to `@stabgan/openrouter-mcp-multimodal` are recorded here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).

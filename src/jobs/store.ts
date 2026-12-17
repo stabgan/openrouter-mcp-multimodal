@@ -2,16 +2,18 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { ErrorCode, ToolError } from '../errors.ts';
 import { writeAtomic } from '../io/sandbox.ts';
+import { parseJson } from '../json.ts';
 import { log } from '../log.ts';
 
-export type JobState = 'running' | 'completed' | 'failed' | 'cancelled' | 'outcome_unknown';
-const JOB_STATES = new Set<string>([
+export const JOB_STATES = [
   'running',
   'completed',
   'failed',
   'cancelled',
   'outcome_unknown',
-]);
+] as const;
+export type JobState = (typeof JOB_STATES)[number];
+const JOB_STATE_SET = new Set<string>(JOB_STATES);
 
 export interface JobRecord {
   id: string;
@@ -156,12 +158,12 @@ export class JobStore {
     if (!(await file.exists()) || file.size > MAX_FILE_BYTES) return null;
     let record: JobRecord;
     try {
-      record = (await file.json()) as JobRecord;
+      record = parseJson(await file.text()) as JobRecord;
     } catch {
       return null;
     }
     if (record?.id !== id || !record.state) return null;
-    if (!JOB_STATES.has(record.state)) return null;
+    if (!JOB_STATE_SET.has(record.state)) return null;
     if (
       record.state === 'running' &&
       !(typeof record.lease_until === 'number' && record.lease_until >= this.now())

@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  ci:
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
@@ -35,11 +35,8 @@ jobs:
             exit 1
           fi
 
-      - name: Verify version files are in sync
-        run: bun scripts/check-version-sync.mjs
-
-      - name: Build
-        run: bun run build
+      - name: Run CI checks, build and tests
+        run: bun run ci
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
@@ -47,25 +44,8 @@ jobs:
           name: dist
           path: dist/
 
-  # Full gate (lint, format, typecheck, version sync, build, tests). Every publish job waits on it.
-  ci:
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1.4.5'
-
-      - run: bun install --frozen-lockfile
-
-      - run: bun run ci
-
   publish-npm:
-    needs: [build, ci]
+    needs: ci
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -77,7 +57,7 @@ jobs:
           fetch-depth: 0
 
       # Node + npm are still required here, and only here: npm trusted publishing (OIDC) and
-      # `npm publish --provenance` have no Bun equivalent. The package is built by the build job.
+      # `npm publish --provenance` have no Bun equivalent. The package is built by the ci job.
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -102,7 +82,7 @@ jobs:
           fi
 
   publish-pypi:
-    needs: [build, ci]
+    needs: ci
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -124,7 +104,7 @@ jobs:
           skip-existing: true
 
   docker:
-    needs: [build, ci]
+    needs: ci
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

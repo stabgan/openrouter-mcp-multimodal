@@ -10,13 +10,14 @@ import {
   loadMedia,
   optimizeImage,
   sniff,
+  validateImage,
 } from '../io/media.ts';
 import { defineTool, type Ctx } from '../registry.ts';
 import { deliverMany, outputPath, usageMeta } from '../results.ts';
-import { chatComplete, modelId, provider, routing, savePath } from './shared.ts';
+import { chatComplete, mediaSource, modelId, provider, routing, savePath } from './shared.ts';
 
 /** Data URLs for a 20 MiB file are about 28M characters; the byte cap is enforced by loadMedia. */
-const source = z.string().min(1).max(64_000_000);
+const source = mediaSource(64_000_000);
 const DEFAULT_IMAGE_MODEL = 'google/gemini-2.5-flash-image';
 /** Generated images are not user input, so they get their own, larger download cap. */
 const MAX_GENERATED_BYTES = 64 * 1024 * 1024;
@@ -71,7 +72,7 @@ async function pickEndpoint(model: string, ctx: Ctx): Promise<'chat' | 'images'>
 async function download(url: string, ctx: Ctx): Promise<Uint8Array> {
   if (!URL.canParse(url))
     throw new ToolError(ErrorCode.UPSTREAM_HTTP, 'Model returned an invalid image URL.');
-  if (new URL(url).origin === new URL(ctx.cfg.baseUrl).origin) {
+  if (ctx.or.sameOrigin(url)) {
     return (
       await ctx.or.bytes('download', url, { maxBytes: MAX_GENERATED_BYTES, signal: ctx.signal })
     ).bytes;
@@ -150,10 +151,14 @@ export const generateImage = defineTool({
   }),
   async handler(args, ctx) {
     const save = await outputPath(args.save_path, ctx.cfg);
-    const refs = await Promise.all(
-      (args.input_images ?? []).map(async (src) => imagePart(await loadMedia(src, 'image', ctx))),
+    const refsPromise = Promise.all(
+      (args.input_images ?? []).map(async (src) =>
+        imagePart(await validateImage(await loadMedia(src, 'image', ctx))),
+      ),
     );
-    const endpoint = args.endpoint === 'auto' ? await pickEndpoint(args.model, ctx) : args.endpoint;
+    const endpointPromise =
+      args.endpoint === 'auto' ? pickEndpoint(args.model, ctx) : Promise.resolve(args.endpoint);
+    const [refs, endpoint] = await Promise.all([refsPromise, endpointPromise]);
     const shared = {
       ...(args.aspect_ratio && { aspect_ratio: args.aspect_ratio }),
       ...(args.quality && { quality: args.quality }),

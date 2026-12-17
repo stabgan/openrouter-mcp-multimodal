@@ -46,7 +46,7 @@ export async function deliver(
   if (inline) {
     out.block = {
       type: kind as 'image' | 'audio',
-      data: Buffer.from(bytes).toString('base64'),
+      data: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'),
       mimeType: mime,
     };
   }
@@ -63,17 +63,33 @@ export async function deliverMany(
   cfg: Config,
   target: (index: number, mime: string) => string | undefined,
 ): Promise<{ delivered: Delivered[]; failures: string[]; firstFailure?: ToolError }> {
+  const outcomes = await Promise.all(
+    items.map(async (load, i) => {
+      try {
+        const { bytes, mime } = await load();
+        return {
+          i,
+          ok: true as const,
+          value: await deliver(bytes, mime, kind, cfg, target(i, mime)),
+        };
+      } catch (err) {
+        if (!(err instanceof ToolError)) throw err;
+        return { i, ok: false as const, error: err };
+      }
+    }),
+  );
+  outcomes.sort((a, b) => a.i - b.i);
   const delivered: Delivered[] = [];
   const failures: string[] = [];
   let firstFailure: ToolError | undefined;
-  for (const [i, load] of items.entries()) {
-    try {
-      const { bytes, mime } = await load();
-      delivered.push(await deliver(bytes, mime, kind, cfg, target(i, mime)));
-    } catch (err) {
-      if (!(err instanceof ToolError)) throw err;
-      firstFailure ??= err;
-      failures.push(`${kind === 'image' ? 'Image' : 'Item'} ${i + 1} failed: ${err.message}`);
+  for (const outcome of outcomes) {
+    if (outcome.ok) {
+      delivered.push(outcome.value);
+    } else {
+      firstFailure ??= outcome.error;
+      failures.push(
+        `${kind === 'image' ? 'Image' : 'Item'} ${outcome.i + 1} failed: ${outcome.error.message}`,
+      );
     }
   }
   return { delivered, failures, firstFailure };

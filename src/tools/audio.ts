@@ -7,6 +7,7 @@ import {
   cacheHeaders,
   cacheOptions,
   chatComplete,
+  mediaSource,
   modelId,
   provider,
   routing,
@@ -25,7 +26,7 @@ const STT_MODEL = 'openai/whisper-1';
 const PCM_RATE = 24_000;
 const MAX_STREAM_TEXT = 512_000;
 
-const audio = z.string().min(1).max(40_000_000).describe('File path, http(s) URL or data URL.');
+const audio = mediaSource(40_000_000).describe('File path, http(s) URL or data URL.');
 
 export const analyzeAudio = defineTool({
   name: 'analyze_audio',

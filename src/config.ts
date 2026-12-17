@@ -157,9 +157,7 @@ export function loadConfig(env: Env = process.env, cwd: string = process.cwd()):
   if (!apiKey) throw new Error('OPENROUTER_API_KEY is required');
 
   const outputRoot = path.resolve(safe.OPENROUTER_OUTPUT_DIR || cwd);
-  const wantsUnsafe = ['1', 'true'].includes(
-    (safe.OPENROUTER_ALLOW_UNSAFE_PATHS ?? '').toLowerCase(),
-  );
+  const wantsUnsafe = bool(safe.OPENROUTER_ALLOW_UNSAFE_PATHS) === true;
   const level = (safe.OPENROUTER_LOG_LEVEL ?? '').toLowerCase();
 
   return Object.freeze({

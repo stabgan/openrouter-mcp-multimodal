@@ -191,18 +191,23 @@ try {
     const names = r.tools.map((t) => t.name);
     const expected = [
       'chat_completion',
+      'start_chat_completion',
+      'get_chat_completion_status',
       'analyze_image',
+      'generate_image',
       'analyze_audio',
+      'generate_audio',
+      'speech_to_text',
       'analyze_video',
+      'generate_video',
+      'get_video_status',
+      'embed_text',
+      'rerank_documents',
+      'decide',
       'search_models',
       'get_model_info',
       'validate_model',
-      'generate_image',
-      'generate_audio',
-      'generate_video',
-      'generate_video_from_image',
-      'get_video_status',
-      'rerank_documents',
+      'get_generation',
       'health_check',
     ];
     for (const exp of expected) {
@@ -220,9 +225,9 @@ try {
     // back to the next. This is a smoke test — we just need at least one
     // provider to respond so we can confirm the handler shape is right.
     const candidates = [
-      'liquid/lfm-2.5-1.2b-instruct:free',
-      'google/gemma-4-31b-it:free',
-      'minimax/minimax-m2.5:free',
+      'openrouter/free',
+      'google/gemma-4-26b-a4b-it:free',
+      'liquid/lfm-3-1.7b:free',
     ];
     let lastErr = 'no attempt made';
     for (const candidate of candidates) {
@@ -278,14 +283,14 @@ try {
     const r = await callTool(
       client,
       'search_models',
-      { capabilities: { video: true }, limit: 3 },
+      { input: ['video'], limit: 3 },
       20_000,
     );
     requireOk(r, 'search_models');
     const payload = readToolPayload(r);
-    const results = Array.isArray(payload) ? payload : payload.results;
-    if (!Array.isArray(results)) throw new Error('search_models did not return results array');
-    return { count: results.length, first: results[0]?.id };
+    const models = Array.isArray(payload) ? payload : payload.models;
+    if (!Array.isArray(models)) throw new Error('search_models did not return models array');
+    return { count: models.length, first: models[0]?.id };
   });
 
   await run('get_model_info', async () => {
@@ -303,7 +308,7 @@ try {
     const r = await callTool(
       client,
       'validate_model',
-      { model: 'openai/gpt-4' },
+      { model: 'openai/gpt-4o' },
       20_000,
     );
     requireOk(r, 'validate_model');
@@ -324,15 +329,19 @@ try {
   });
 
   await run('analyze_image', async () => {
-    const file = fileURLToPath(new URL('../src/__tests__/fixtures/test.png', import.meta.url));
-    await fs.access(file);
+    const file = path.join(OUTPUT_DIR, 'test.png');
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAL0lEQVR4nGOooDFgGLVgNIhGU9FoPhgtKkZL09H6YLTKHG1VjLaLRpuOFUMkHwAAC8SgTLgWlIcAAAAASUVORK5CYII=',
+      'base64',
+    );
+    await fs.writeFile(file, png);
     const r = await callTool(
       client,
       'analyze_image',
       {
-        image_path: file,
+        image: file,
         question: 'Reply with a single short sentence describing the image.',
-        model: 'google/gemma-4-31b-it:free',
+        model: 'openrouter/free',
       },
       60_000,
     );
@@ -366,12 +375,11 @@ try {
       client,
       'analyze_video',
       {
-        video_path: file,
+        video: file,
         question: 'Describe any visible content in one sentence.',
-        // Use a free vision model; real video understanding will probably
-        // refuse a malformed mp4 and that is OK — we want to see the
-        // upload path work and the error taxonomy kick in cleanly.
-        model: 'google/gemini-2.5-flash',
+        // Use a cheap multimodal model; a malformed mp4 may fail upstream
+        // and that is OK — we want to see the upload path work cleanly.
+        model: 'google/gemini-3.1-flash-lite',
       },
       120_000,
     );
@@ -399,8 +407,9 @@ try {
       client,
       'generate_audio',
       {
-        prompt: 'Say the word test.',
-        voice: 'alloy',
+        text: 'Say the word test.',
+        voice: 'af_alloy',
+        response_format: 'pcm',
         save_path: 'spoken.wav',
       },
       180_000,
@@ -421,8 +430,7 @@ try {
         aspect_ratio: '16:9',
         duration: 1,
         save_path: 'generated.mp4',
-        max_wait_ms: 30_000,
-        poll_interval_ms: 5_000,
+        max_wait_seconds: 30,
       },
       180_000,
     );
@@ -436,8 +444,7 @@ try {
       {
         prompt: 'hello',
         model: 'nonexistent/zz-fake-1',
-        max_wait_ms: 10_000,
-        poll_interval_ms: 2_000,
+        wait: false,
       },
       30_000,
     );
@@ -486,13 +493,19 @@ try {
       client,
       'analyze_image',
       {
-        image_path: 'http://169.254.169.254/latest/meta-data/',
+        image: 'http://169.254.169.254/latest/meta-data/',
       },
       30_000,
     );
     if (!r.isError) throw new Error('expected SSRF guard to refuse metadata URL');
-    if (r._meta?.code !== 'UPSTREAM_REFUSED' && r._meta?.code !== 'INVALID_INPUT') {
-      throw new Error(`expected UPSTREAM_REFUSED/INVALID_INPUT, got ${r._meta?.code}`);
+    if (
+      r._meta?.code !== 'UNSAFE_PATH' &&
+      r._meta?.code !== 'UPSTREAM_REFUSED' &&
+      r._meta?.code !== 'INVALID_INPUT'
+    ) {
+      throw new Error(
+        `expected UNSAFE_PATH/UPSTREAM_REFUSED/INVALID_INPUT, got ${r._meta?.code}`,
+      );
     }
     return r;
   });

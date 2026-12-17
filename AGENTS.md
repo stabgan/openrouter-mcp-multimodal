@@ -97,7 +97,7 @@ src/tools/*.ts             ← one defineTool() spec per tool (schema, descripti
 | `bun run test:smoke:uvx:local` | uvx/pipx launcher test                          | Verify Python launcher           |
 | `bun run ci`                   | lint + format:check + typecheck + version:check + build + test | **The one command before shipping** |
 
-Current: **7 test files, 137 tests** (all network-free; `FakeOpenRouter` fails on any
+Current: **10 test files, 140 tests** (all network-free; `FakeOpenRouter` fails on any
 unqueued request).
 
 ## Releasing (read this before publishing)

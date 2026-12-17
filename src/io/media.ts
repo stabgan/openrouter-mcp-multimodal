@@ -186,9 +186,27 @@ const MiB = 1024 * 1024;
 const PASSTHROUGH = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 /**
+ * Check that an image actually decodes; a forged magic header alone is not enough.
+ * Used for inputs that are forwarded unchanged (reference images).
+ */
+export async function validateImage(media: Media): Promise<Media> {
+  try {
+    await new Bun.Image(media.bytes).metadata();
+    return media;
+  } catch (err) {
+    throw new ToolError(
+      ErrorCode.UNSUPPORTED_FORMAT,
+      `Could not decode ${media.mime} image.`,
+      {},
+      { cause: err },
+    );
+  }
+}
+
+/**
  * Shrink an image to the configured maximum dimension and re-encode it as JPEG; a small, in-bounds
  * JPEG/PNG/WebP/GIF is returned as it is.
- * If decoding fails, a common format is sent unchanged; anything else is refused.
+ * If decoding fails, the image is refused; no undecodable bytes are sent upstream.
  */
 export async function optimizeImage(media: Media, cfg: Config): Promise<Media> {
   try {
@@ -204,7 +222,6 @@ export async function optimizeImage(media: Media, cfg: Config): Promise<Media> {
         : image;
     return { bytes: await sized.jpeg({ quality: cfg.jpegQuality }).bytes(), mime: 'image/jpeg' };
   } catch (err) {
-    if (PASSTHROUGH.has(media.mime)) return media;
     throw new ToolError(
       ErrorCode.UNSUPPORTED_FORMAT,
       `Could not decode ${media.mime} image.`,

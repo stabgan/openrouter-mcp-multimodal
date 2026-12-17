@@ -3,7 +3,7 @@ import { ErrorCode, ToolError } from '../errors.ts';
 import { imagePart, loadMedia, optimizeImage, sniff, videoPart } from '../io/media.ts';
 import { defineTool, type Ctx, type ToolOutput } from '../registry.ts';
 import { deliver, outputPath, usageMeta } from '../results.ts';
-import { chatComplete, modelId, provider, routing, savePath } from './shared.ts';
+import { chatComplete, mediaSource, modelId, provider, routing, savePath } from './shared.ts';
 
 /** Polls that fail in a row before giving up. Each poll is already retried by the client. */
 const MAX_POLL_FAILURES = 5;
@@ -34,7 +34,7 @@ export const analyzeVideo = defineTool({
   description:
     'Answer a question about a video, or describe it, using a video-capable model. The video can be a local path, an http(s) URL or a data URL.',
   input: z.object({
-    video: z.string().min(1).max(150_000_000).describe('Path, URL or data URL.'),
+    video: mediaSource(150_000_000).describe('Path, URL or data URL.'),
     question: z.string().max(100_000).optional(),
     model: modelId.optional(),
     max_tokens: z.number().int().min(1).max(200_000).optional(),
@@ -87,10 +87,7 @@ const running = (id: string, job: VideoJob, why: string): ToolOutput => {
 
 /** Poll once. A foreign-host `polling_url` is ignored: the key is only sent to OpenRouter. */
 function pollOnce(ctx: Ctx, id: string, pollingUrl?: string): Promise<VideoJob> {
-  const sameOrigin =
-    pollingUrl !== undefined &&
-    URL.canParse(pollingUrl) &&
-    new URL(pollingUrl).origin === new URL(ctx.cfg.baseUrl).origin;
+  const sameOrigin = pollingUrl !== undefined && ctx.or.sameOrigin(pollingUrl);
   return ctx.or.json<VideoJob>('read', sameOrigin ? pollingUrl : jobPath(id), {
     signal: ctx.signal,
     allowErrorField: true,
@@ -190,13 +187,8 @@ export const generateVideo = defineTool({
   input: z.object({
     prompt: z.string().min(1).max(100_000),
     model: modelId.optional(),
-    image: z
-      .string()
-      .min(1)
-      .max(150_000_000)
-      .optional()
-      .describe('First frame: path, URL or data URL.'),
-    last_image: z.string().min(1).max(150_000_000).optional().describe('Last frame.'),
+    image: mediaSource(150_000_000).optional().describe('First frame: path, URL or data URL.'),
+    last_image: mediaSource(150_000_000).optional().describe('Last frame.'),
     duration: z.number().int().min(1).max(300).optional().describe('Seconds.'),
     resolution: z.string().max(32).optional().describe('For example "720p" or "1080p".'),
     aspect_ratio: z.string().max(32).optional().describe('For example "16:9".'),

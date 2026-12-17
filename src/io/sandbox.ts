@@ -94,10 +94,11 @@ export async function readInputFile(
 /** Resolve a caller-supplied path to write, creating parent directories inside the sandbox. */
 export async function resolveOutputPath(input: string, cfg: Config): Promise<string> {
   check(input, 'save_path');
-  const state = path.resolve(cfg.stateDir);
+  const state = await realOrSelf(cfg.stateDir);
+  const stateMessage = 'save_path cannot target the job state directory.';
   if (cfg.unsafePaths) {
     const absolute = path.resolve(input);
-    if (inside(absolute, state)) throw unsafe('save_path cannot target the job state directory.');
+    if (inside(absolute, state)) throw unsafe(stateMessage);
     await fs.mkdir(path.dirname(absolute), { recursive: true });
     return absolute;
   }
@@ -107,16 +108,19 @@ export async function resolveOutputPath(input: string, cfg: Config): Promise<str
   const message =
     'save_path is outside the allowed directory. Set OPENROUTER_OUTPUT_DIR to a wider root.';
   if (!inside(candidate, root)) throw unsafe(message);
-  if (inside(candidate, state)) throw unsafe('save_path cannot target the job state directory.');
+  if (inside(candidate, state)) throw unsafe(stateMessage);
   // Resolve the nearest existing ancestor before creating anything, so a symlink
   // inside the root cannot make mkdir write outside it. An output root that does
   // not exist yet is created on demand: then the ancestor is a parent of the root.
   const ancestorReal = await realOrSelf(await existingAncestor(dir));
   if (!inside(ancestorReal, root) && !inside(root, ancestorReal)) throw unsafe(message);
+  if (inside(ancestorReal, state)) throw unsafe(stateMessage);
   await fs.mkdir(dir, { recursive: true });
   const dirReal = await fs.realpath(dir);
   if (!inside(dirReal, await realOrSelf(cfg.outputRoot))) throw unsafe(message);
-  return path.join(dirReal, path.basename(candidate));
+  const finalPath = path.join(dirReal, path.basename(candidate));
+  if (inside(finalPath, state)) throw unsafe(stateMessage);
+  return finalPath;
 }
 
 /** Write through a temp file and rename, so a reader never sees a partial file. */

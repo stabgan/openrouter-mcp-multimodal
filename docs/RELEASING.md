@@ -8,9 +8,9 @@ Every release lands on **all** of these channels together (same semver):
 
 | Channel | Package / image | Install example |
 | :------ | :-------------- | :-------------- |
-| **npm** | `@stabgan/openrouter-mcp-multimodal` | `bunx @stabgan/openrouter-mcp-multimodal@5.1.3` |
+| **npm** | `@stabgan/openrouter-mcp-multimodal` | `bunx @stabgan/openrouter-mcp-multimodal@6.0.0` |
 | **PyPI** | `mcp-server-openrouter-multimodal` | `uvx mcp-server-openrouter-multimodal` |
-| **Docker Hub** | `stabgan/openrouter-mcp-multimodal` | `docker run -i stabgan/openrouter-mcp-multimodal:5.1.3` |
+| **Docker Hub** | `stabgan/openrouter-mcp-multimodal` | `docker run -i stabgan/openrouter-mcp-multimodal:6.0.0` |
 | **GHCR** | `ghcr.io/stabgan/openrouter-mcp-multimodal` | same tag as Docker Hub |
 | **GitHub** | git tag `vX.Y.Z` + GitHub Release | source of truth for changelog |
 
@@ -88,7 +88,7 @@ All of these **must match**:
 | `smithery.yaml` | `version:` |
 | `.release-please-manifest.json` | `{ ".": "X.Y.Z" }` |
 | `CHANGELOG.md` | new `## [X.Y.Z] — YYYY-MM-DD` section |
-| `README.md`, `llms.txt`, `.env.example`, `python/README.md` | pinned examples (`@5.1.3`, `OPENROUTER_MCP_NPM_VERSION=5.1.3`, Docker `:5.1.3`) |
+| `README.md`, `llms.txt`, `.env.example`, `python/README.md` | pinned examples (`@6.0.0`, `OPENROUTER_MCP_NPM_VERSION=6.0.0`, Docker `:6.0.0`) |
 
 Verify:
 

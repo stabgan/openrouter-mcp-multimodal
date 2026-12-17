@@ -1,5 +1,6 @@
 import { realClock, type Clock } from '../clock.ts';
 import { ErrorCode, ToolError, sanitize, type ErrorMeta } from '../errors.ts';
+import { parseJson } from '../json.ts';
 import { VERSION } from '../version.ts';
 
 /**
@@ -35,8 +36,6 @@ export interface ClientOptions {
 
 const MiB = 1024 * 1024;
 const utf8 = new TextDecoder();
-/** Cheap pre-check for the `__proto__` guard; also matches the escaped spelling `\\u005f_proto__`. */
-const MAYBE_PROTO = /__proto__|\\u005f/i;
 const DEFAULT_TIMEOUT: Record<EndpointClass, number> = {
   read: 20_000,
   download: 120_000,
@@ -48,12 +47,6 @@ const MAX_RETRY_AFTER_MS = 30_000;
 const MAX_SSE_LINE_CHARS = 1 * MiB;
 const MAX_SSE_BYTES = 64 * MiB;
 
-/** Parse upstream JSON without accepting `__proto__` keys. */
-function parseJson(raw: string): unknown {
-  return MAYBE_PROTO.test(raw)
-    ? JSON.parse(raw, (key, value) => (key === '__proto__' ? undefined : value))
-    : JSON.parse(raw);
-}
 /** Connection failed before any byte of the request was sent. */
 const NOT_SENT = new Set([
   'ECONNREFUSED',
@@ -62,6 +55,18 @@ const NOT_SENT = new Set([
   'ConnectionRefused',
   'FailedToOpenSocket',
 ]);
+
+function embeddedError(
+  data: unknown,
+  path: string,
+  allowErrorField?: boolean,
+): ToolError | undefined {
+  if (allowErrorField) return undefined;
+  const embedded = errorBody(data);
+  if (!embedded) return undefined;
+  const status = typeof embedded.code === 'number' ? embedded.code : 502;
+  return upstreamError(status, embedded, path);
+}
 
 function retryAfterMs(headers: Headers): number | undefined {
   const raw = headers.get('retry-after');
@@ -176,6 +181,8 @@ export class OpenRouter {
   private readonly fetchImpl: typeof fetch;
   private readonly clock: Clock;
   private readonly origin: string;
+  /** Serializes paid calls while a session budget is configured so concurrent calls see settled spend. */
+  private paidGate: Promise<void> = Promise.resolve();
 
   constructor(private readonly opts: ClientOptions) {
     this.fetchImpl = opts.fetch ?? fetch;
@@ -204,6 +211,32 @@ export class OpenRouter {
     if (!this.charged.has(key) && this.account({ cost })) this.charged.add(key);
   }
 
+  /**
+   * Wait for any earlier paid call to settle its spend before starting a new paid one.
+   * With a session budget set, concurrent paid calls must not all check the same stale
+   * spent value; with no budget configured they run concurrently as before.
+   */
+  private async acquireBudgetSlot(): Promise<(() => void) | null> {
+    if (!((this.opts.sessionBudgetUsd ?? 0) > 0)) return null;
+    const previous = this.paidGate;
+    let release!: () => void;
+    this.paidGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+    return release;
+  }
+
+  private async withBudget<T>(cls: EndpointClass, work: () => Promise<T>): Promise<T> {
+    if (cls === 'read' || cls === 'download') return work();
+    const release = await this.acquireBudgetSlot();
+    try {
+      return await work();
+    } finally {
+      release?.();
+    }
+  }
+
   private url(path: string, query?: RequestOptions['query']): URL {
     const url = /^https?:\/\//.test(path) ? new URL(path) : new URL(this.opts.baseUrl + path);
     // The key is only ever sent to OpenRouter itself.
@@ -214,6 +247,15 @@ export class OpenRouter {
       if (v !== undefined) url.searchParams.set(k, String(v));
     }
     return url;
+  }
+
+  /** Whether an absolute URL targets the configured OpenRouter origin. */
+  sameOrigin(url: string): boolean {
+    try {
+      return new URL(url).origin === this.origin;
+    } catch {
+      return false;
+    }
   }
 
   private async send(cls: EndpointClass, path: string, o: RequestOptions): Promise<Response> {
@@ -301,30 +343,31 @@ export class OpenRouter {
     path: string,
     o: RequestOptions = {},
   ): Promise<T> {
-    const res = await this.send(cls, path, o);
-    const raw = utf8.decode(await readCapped(res, o.maxBytes ?? 50 * MiB));
-    let data: unknown;
-    try {
-      data = parseJson(raw);
-    } catch {
-      throw new ToolError(
-        ErrorCode.UPSTREAM_HTTP,
-        `${path}: response was not JSON: ${sanitize(raw.slice(0, 200))}`,
-      );
-    }
-    const embedded = o.allowErrorField ? undefined : errorBody(data);
-    if (embedded) {
-      const status = typeof embedded.code === 'number' ? embedded.code : 502;
-      throw upstreamError(status, embedded, path);
-    }
-    if (cls !== 'read') this.account((data as { usage?: unknown } | null)?.usage);
-    return data as T;
+    return this.withBudget(cls, async () => {
+      const res = await this.send(cls, path, o);
+      const raw = utf8.decode(await readCapped(res, o.maxBytes ?? 50 * MiB));
+      let data: unknown;
+      try {
+        data = parseJson(raw);
+      } catch {
+        throw new ToolError(
+          ErrorCode.UPSTREAM_HTTP,
+          `${path}: response was not JSON: ${sanitize(raw.slice(0, 200))}`,
+        );
+      }
+      const embedded = embeddedError(data, path, o.allowErrorField);
+      if (embedded) throw embedded;
+      if (cls !== 'read') this.account((data as { usage?: unknown } | null)?.usage);
+      return data as T;
+    });
   }
 
   /** Text body (transcripts in srt/vtt/text form). */
   async text(cls: EndpointClass, path: string, o: RequestOptions = {}): Promise<string> {
-    const res = await this.send(cls, path, o);
-    return utf8.decode(await readCapped(res, o.maxBytes ?? 50 * MiB));
+    return this.withBudget(cls, async () => {
+      const res = await this.send(cls, path, o);
+      return utf8.decode(await readCapped(res, o.maxBytes ?? 50 * MiB));
+    });
   }
 
   /** Binary body with a byte cap. */
@@ -333,63 +376,65 @@ export class OpenRouter {
     path: string,
     o: RequestOptions & { maxBytes: number },
   ): Promise<{ bytes: Uint8Array; contentType: string | null }> {
-    const res = await this.send(cls, path, o);
-    return {
-      bytes: await readCapped(res, o.maxBytes),
-      contentType: res.headers.get('content-type'),
-    };
+    return this.withBudget(cls, async () => {
+      const res = await this.send(cls, path, o);
+      return {
+        bytes: await readCapped(res, o.maxBytes),
+        contentType: res.headers.get('content-type'),
+      };
+    });
   }
 
   /** Server-sent events from a streaming POST. Yields each parsed `data:` payload. */
   async *sse(path: string, o: RequestOptions = {}): AsyncGenerator<Record<string, unknown>> {
-    const res = await this.send('paid', path, {
-      ...o,
-      headers: { ...o.headers, Accept: 'text/event-stream' },
-    });
-    if (!res.body) return;
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let total = 0;
-    for await (const chunk of res.body) {
-      total += chunk.byteLength;
-      if (total > MAX_SSE_BYTES) {
-        await res.body.cancel().catch(() => {});
-        throw new ToolError(
-          ErrorCode.RESOURCE_TOO_LARGE,
-          `Streamed response exceeded ${MAX_SSE_BYTES} bytes.`,
-        );
-      }
-      buffer += decoder.decode(chunk, { stream: true });
-      if (buffer.length > MAX_SSE_LINE_CHARS && !buffer.includes('\n')) {
-        await res.body.cancel().catch(() => {});
-        throw new ToolError(
-          ErrorCode.RESOURCE_TOO_LARGE,
-          `Streamed event exceeded ${MAX_SSE_LINE_CHARS} characters.`,
-        );
-      }
-      let newline: number;
-      while ((newline = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, newline).trim();
-        buffer = buffer.slice(newline + 1);
-        if (!line.startsWith('data:')) continue;
-        const payload = line.slice(5).trim();
-        if (payload === '[DONE]') return;
-        let event: Record<string, unknown>;
-        try {
-          event = parseJson(payload) as Record<string, unknown>;
-        } catch {
-          continue;
-        }
-        const embedded = errorBody(event);
-        if (embedded)
-          throw upstreamError(
-            typeof embedded.code === 'number' ? embedded.code : 502,
-            embedded,
-            path,
+    const release = await this.acquireBudgetSlot();
+    try {
+      const res = await this.send('paid', path, {
+        ...o,
+        headers: { ...o.headers, Accept: 'text/event-stream' },
+      });
+      if (!res.body) return;
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let total = 0;
+      for await (const chunk of res.body) {
+        total += chunk.byteLength;
+        if (total > MAX_SSE_BYTES) {
+          await res.body.cancel().catch(() => {});
+          throw new ToolError(
+            ErrorCode.RESOURCE_TOO_LARGE,
+            `Streamed response exceeded ${MAX_SSE_BYTES} bytes.`,
           );
-        this.account((event as { usage?: unknown }).usage);
-        yield event;
+        }
+        buffer += decoder.decode(chunk, { stream: true });
+        if (buffer.length > MAX_SSE_LINE_CHARS && !buffer.includes('\n')) {
+          await res.body.cancel().catch(() => {});
+          throw new ToolError(
+            ErrorCode.RESOURCE_TOO_LARGE,
+            `Streamed event exceeded ${MAX_SSE_LINE_CHARS} characters.`,
+          );
+        }
+        let newline: number;
+        while ((newline = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, newline).trim();
+          buffer = buffer.slice(newline + 1);
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (payload === '[DONE]') return;
+          let event: Record<string, unknown>;
+          try {
+            event = parseJson(payload) as Record<string, unknown>;
+          } catch {
+            continue;
+          }
+          const embedded = embeddedError(event, path);
+          if (embedded) throw embedded;
+          this.account((event as { usage?: unknown }).usage);
+          yield event;
+        }
       }
+    } finally {
+      release?.();
     }
   }
 }

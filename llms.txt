@@ -1,4 +1,4 @@
-# @stabgan/openrouter-mcp-multimodal (v5.1.3)
+# @stabgan/openrouter-mcp-multimodal (v6.0.0)
 
 > MCP server on Bun — 19 tools, 700+ OpenRouter models. Text chat, vision/audio/video analysis, image/audio/video generation, speech, embeddings, rerank, structured decisions, model catalog, health check. Requires Bun 1.4+ (Node.js not required).
 
@@ -8,10 +8,10 @@ Get a free API key: https://openrouter.ai/keys
 
 | Method | Command |
 | :--- | :--- |
-| bunx | `bunx @stabgan/openrouter-mcp-multimodal` (pin: `@5.1.3`) |
-| uvx | `uvx mcp-server-openrouter-multimodal` (needs Bun 1.4+; pin: `OPENROUTER_MCP_NPM_VERSION=5.1.3`) |
-| Docker | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:5.1.3` |
-| GHCR | `ghcr.io/stabgan/openrouter-mcp-multimodal:5.1.3` |
+| bunx | `bunx @stabgan/openrouter-mcp-multimodal` (pin: `@6.0.0`) |
+| uvx | `uvx mcp-server-openrouter-multimodal` (needs Bun 1.4+; pin: `OPENROUTER_MCP_NPM_VERSION=6.0.0`) |
+| Docker | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:6.0.0` |
+| GHCR | `ghcr.io/stabgan/openrouter-mcp-multimodal:6.0.0` |
 
 Full matrix: https://github.com/stabgan/openrouter-mcp-multimodal#install
 
