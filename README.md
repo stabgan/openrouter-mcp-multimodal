@@ -17,6 +17,27 @@
   <a href="https://bun.sh"><img src="https://img.shields.io/badge/bun-%E2%89%A51.4-f472b6?logo=bun&logoColor=white" alt="Bun 1.4+" /></a>
 </p>
 
+<p align="center">
+  <a href="https://www.npmjs.com/package/@stabgan/openrouter-mcp-multimodal"><img src="https://img.shields.io/npm/dm/@stabgan/openrouter-mcp-multimodal.svg?label=npm%20downloads%2Fmonth&color=cb3837&logo=npm" alt="npm downloads per month" /></a>
+  <a href="https://pypi.org/project/mcp-server-openrouter-multimodal/"><img src="https://img.shields.io/pypi/dm/mcp-server-openrouter-multimodal.svg?label=pypi%20downloads%2Fmonth&color=3775A9&logo=pypi&logoColor=white" alt="PyPI downloads per month" /></a>
+  <a href="https://hub.docker.com/r/stabgan/openrouter-mcp-multimodal"><img src="https://img.shields.io/docker/pulls/stabgan/openrouter-mcp-multimodal.svg?label=docker%20pulls&color=2496ed&logo=docker&logoColor=white" alt="Docker Hub pulls" /></a>
+  <a href="https://github.com/stabgan/openrouter-mcp-multimodal/stargazers"><img src="https://img.shields.io/github/stars/stabgan/openrouter-mcp-multimodal.svg?label=stars&logo=github" alt="GitHub stars" /></a>
+  <a href="https://github.com/stabgan/openrouter-mcp-multimodal/network/members"><img src="https://img.shields.io/github/forks/stabgan/openrouter-mcp-multimodal.svg?label=forks&logo=github" alt="GitHub forks" /></a>
+</p>
+
+## Adoption
+
+Live counters from the [`metrics` branch](https://github.com/stabgan/openrouter-mcp-multimodal/tree/metrics/metrics), snapshot **2026-12-17**:
+
+| Channel             |   All-time |           Last 30 days |
+| :------------------ | ---------: | ---------------------: |
+| npm                 |     23,726 |                  2,395 |
+| PyPI                |      8,990 |                    476 |
+| Docker Hub pulls    |     33,401 |                      — |
+| **Total downloads** | **66,117** | **2,871** (npm + PyPI) |
+
+**105 stars · 30 forks · 124 Docker tags · 31 npm versions · latest 6.1.0.** Daily collection is automated by [`.github/workflows/metrics.yml`](.github/workflows/metrics.yml); npm + PyPI daily series over the last 90 complete days (Sep 18–Dec 16) total **11,825** downloads.
+
 ## Quick start
 
 Requires [Bun](https://bun.sh) 1.4+ and an OpenRouter API key ([free tier works](https://openrouter.ai/keys)).
