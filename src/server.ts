@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
   CallToolRequestSchema,
@@ -36,7 +37,7 @@ export function createServices(
   return {
     cfg,
     or,
-    catalog: new Catalog(or, cfg.catalogTtlMs),
+    catalog: new Catalog(or, cfg.catalogTtlMs, undefined, path.join(cfg.stateDir, 'catalog.json')),
     jobs: new JobStore(`${cfg.stateDir}/jobs`),
     clock,
     net,
