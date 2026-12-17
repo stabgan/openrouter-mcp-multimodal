@@ -3,7 +3,15 @@ import { ErrorCode, ToolError } from '../errors.ts';
 import { imagePart, loadMedia, optimizeImage, sniff, videoPart } from '../io/media.ts';
 import { defineTool, type Ctx, type ToolOutput } from '../registry.ts';
 import { deliver, outputPath, usageMeta } from '../results.ts';
-import { chatComplete, mediaSource, modelId, provider, routing, savePath } from './shared.ts';
+import {
+  chatComplete,
+  mediaSource,
+  modelId,
+  provider,
+  responseMeta,
+  routing,
+  savePath,
+} from './shared.ts';
 
 /** Polls that fail in a row before giving up. Each poll is already retried by the client. */
 const MAX_POLL_FAILURES = 5;
@@ -32,7 +40,7 @@ export const analyzeVideo = defineTool({
   icon: 'video',
   fieldAliases: { video_path: 'video' },
   description:
-    'Answer a question about a video, or describe it, using a video-capable model. The video can be a local path, an http(s) URL or a data URL.',
+    'Answer a question about a video with a video-capable model. Use for scene/action understanding, description and Q&A; video accepts a sandboxed path, http(s) URL or data URL. Use generate_video to create video.',
   input: z.object({
     video: mediaSource(150_000_000).describe('Path, URL or data URL.'),
     question: z.string().max(100_000).optional(),
@@ -63,7 +71,7 @@ export const analyzeVideo = defineTool({
     });
     return {
       text,
-      meta: { id: res.id, model: res.model ?? model, usage: usageMeta(res.usage) },
+      meta: responseMeta(res, model),
     };
   },
 });
@@ -183,7 +191,7 @@ export const generateVideo = defineTool({
   writesFiles: true,
   fieldAliases: { first_frame_image: 'image', last_frame_image: 'last_image' },
   description:
-    'Generate a video from a text prompt, optionally animating a first and last frame image. Waits for the job and saves the video; if it takes longer than max_wait_seconds it returns the job id for get_video_status. Billed on submission.',
+    'Submit a text-to-video or image-to-video job (billed on submission). Waits up to max_wait_seconds then returns video_id for get_video_status if still running; wait=false returns immediately. Use save_path to save the final file.',
   input: z.object({
     prompt: z.string().min(1).max(100_000),
     model: modelId.optional(),
@@ -257,7 +265,7 @@ export const getVideoStatus = defineTool({
   icon: 'poll',
   writesFiles: true,
   description:
-    'Check a video generation job by id and, once it has completed, download and save the video. Use after generate_video returned a job id.',
+    'Check a video generation job by video_id and, once completed, download and save it. Set download=false to inspect status only; use save_path to choose the file location.',
   input: z.object({
     video_id: videoId,
     download: z.boolean().default(true).describe('Save the video if the job has completed.'),

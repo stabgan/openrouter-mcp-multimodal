@@ -1,3 +1,22 @@
+## [6.1.0] — 2026-12-17
+
+### Features
+
+* Added server-level tool routing instructions returned from `initialize`, and sharper per-tool descriptions with defaults, alternatives and size guidance for agents.
+* Added `get_generation`, web-search server tool options, catalog expiration warnings and `/key` status in `health_check`.
+* Added a lazy-loaded stdio JSON-RPC transport with protocol cancellation and progress notifications; removed the MCP SDK runtime dependency.
+
+### Performance
+
+* Startup initialize + `tools/list` median dropped from ~47 ms to ~17 ms through a split bundle and loading tool/runtime modules only on the first tool call.
+* Bundle entry is 56 KB with lazy chunks; build remains ~10 ms and CI publishes once per tag.
+* Reduced media copies (lazy data-URL decode, offset-safe base64 reuse, conditional whitespace strip), parallelized multi-image delivery and precomputed tool schemas at build time.
+
+### Fixes
+
+* Tightened session budget gating, state-directory symlink protection, image decode validation and TTS defaults from 6.0.0.
+* Updated release workflow to build once per tag, cleaned up unused scripts/docs, and refreshed version metadata.
+
 ## [6.0.0] — 2026-12-17
 
 ### ⚠ BREAKING CHANGES

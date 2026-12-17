@@ -117,7 +117,7 @@ export async function resolveOutputPath(input: string, cfg: Config): Promise<str
   if (inside(ancestorReal, state)) throw unsafe(stateMessage);
   await fs.mkdir(dir, { recursive: true });
   const dirReal = await fs.realpath(dir);
-  if (!inside(dirReal, await realOrSelf(cfg.outputRoot))) throw unsafe(message);
+  if (!inside(dirReal, root)) throw unsafe(message);
   const finalPath = path.join(dirReal, path.basename(candidate));
   if (inside(finalPath, state)) throw unsafe(stateMessage);
   return finalPath;

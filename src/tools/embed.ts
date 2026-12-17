@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { ErrorCode, ToolError } from '../errors.ts';
 import { defineTool } from '../registry.ts';
-import { usageMeta } from '../results.ts';
-import { modelId, provider, routing } from './shared.ts';
+import { modelId, provider, responseMeta, routing } from './shared.ts';
 
 interface EmbeddingsResponse {
   data?: Array<{ index?: number; embedding?: unknown }>;
@@ -17,7 +16,7 @@ export const embedText = defineTool({
   icon: 'embed',
   fieldAliases: { texts: 'input' },
   description:
-    'Turn text into embedding vectors for search, clustering or similarity. Accepts one string or up to 256 strings and returns one vector per input, in order. Find models with search_models(output: ["embeddings"]).',
+    'Turn text into embedding vectors for search, clustering or similarity. `input` accepts one string or up to 256 strings and returns one vector per input in order; dimensions and input_type are model-dependent. Use search_models(output: ["embeddings"]) to choose a model.',
   input: z.object({
     input: z.union([
       z.string().min(1).max(100_000),
@@ -68,7 +67,7 @@ export const embedText = defineTool({
     return {
       text: `${embeddings.length} embedding(s), ${dimensions} dimensions, model ${res.model ?? args.model}. Vectors are in structuredContent.`,
       data: { model: res.model ?? args.model, dimensions, embeddings },
-      meta: { id: res.id, model: res.model, usage: usageMeta(res.usage) },
+      meta: responseMeta(res, args.model),
     };
   },
 });

@@ -1,9 +1,7 @@
 #!/usr/bin/env bun
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { loadConfig } from './config.ts';
 import { log, setLogLevel } from './log.ts';
-import { createServer, createServices } from './server.ts';
-import { tools } from './tools/index.ts';
+import { serveStdio, toolCount } from './stdio.ts';
 
 function fatal(kind: string, err: unknown): never {
   log('error', 'fatal', {
@@ -24,12 +22,8 @@ try {
 }
 setLogLevel(cfg.logLevel);
 
-const server = createServer(tools, createServices(cfg));
-server.onerror = (err) => log('error', 'mcp.error', { err: String(err) });
-
+serveStdio(cfg);
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(signal, () => void server.close().finally(() => process.exit(0)));
+  process.on(signal, () => process.exit(0));
 }
-
-await server.connect(new StdioServerTransport());
-log('info', 'server.ready', { tools: tools.length, default_model: cfg.defaultModel });
+log('info', 'server.ready', { tools: toolCount(), default_model: cfg.defaultModel });

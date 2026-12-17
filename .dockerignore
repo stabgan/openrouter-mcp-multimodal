@@ -14,6 +14,7 @@ src/__tests__
 coverage
 .mcp-smoke-output
 python
-scripts
+scripts/*
+!scripts/generate-tool-list.ts
 docs
 .DS_Store

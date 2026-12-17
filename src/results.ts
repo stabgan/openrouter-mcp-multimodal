@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Config } from './config.ts';
 import { ToolError } from './errors.ts';
-import { extensionFor, type MediaKind } from './io/media.ts';
+import { extensionFor, toBase64, type MediaKind } from './io/media.ts';
 import { resolveOutputPath, writeAtomic } from './io/sandbox.ts';
 import type { ContentBlock } from './registry.ts';
 
@@ -46,7 +46,7 @@ export async function deliver(
   if (inline) {
     out.block = {
       type: kind as 'image' | 'audio',
-      data: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'),
+      data: toBase64(bytes),
       mimeType: mime,
     };
   }

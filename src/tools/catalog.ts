@@ -43,7 +43,7 @@ export const searchModels = defineTool({
   icon: 'search',
   readOnly: true,
   description:
-    'Find OpenRouter models by name, provider or modality, including image, video, speech, transcription, embedding and rerank models. Returns ids, context length, modalities and pricing. Use before choosing a model you have not used.',
+    'Search the OpenRouter model catalog by text, provider, input/output modalities or free tier. Call this before choosing an unfamiliar model; returns ids, context length, modalities and pricing with limit/offset pagination.',
   input: z.object({
     query: z.string().max(200).optional().describe('Text to match against model id and name.'),
     provider: z.string().max(100).optional().describe('Provider prefix, e.g. "anthropic".'),
@@ -78,7 +78,7 @@ export const getModelInfo = defineTool({
   icon: 'info',
   readOnly: true,
   description:
-    'Full catalog record for one model id: pricing, context length, modalities, supported parameters and retirement date.',
+    'Get the full catalog record for one model id: pricing, context length, modalities, supported parameters and retirement date. Use validate_model for a quick existence check or search_models to discover ids.',
   input: z.object({ model: modelId }),
   async handler({ model }, ctx) {
     await ctx.catalog.ensure();
@@ -102,7 +102,7 @@ export const validateModel = defineTool({
   icon: 'check',
   readOnly: true,
   description:
-    'Check whether a model id exists in the OpenRouter catalog. Cheap pre-flight before a paid call.',
+    'Cheap pre-flight existence check for one model id. Returns valid true/false (plus id/expires_in_days when known); use get_model_info for pricing/capabilities or search_models to find ids. Does not call a model.',
   input: z.object({ model: modelId }),
   async handler({ model }, ctx) {
     await ctx.catalog.ensure();
@@ -126,7 +126,7 @@ export const healthCheck = defineTool({
   icon: 'health',
   readOnly: true,
   description:
-    'Check that the API key works and report remaining credit, spend in this session, catalog age and running jobs. Makes one free request.',
+    'Check that the API key works and report remaining credit, session spend/budget, catalog age, running jobs and default model. Makes one free /key request; use get_generation for the cost of a finished generation.',
   input: z.object({}),
   async handler(_args, ctx) {
     const key = await ctx.or.json<{ data?: Record<string, unknown> }>('read', '/key', {
@@ -164,7 +164,7 @@ export const getGeneration = defineTool({
   icon: 'info',
   readOnly: true,
   description:
-    'Look up what one finished request cost: total cost, tokens, provider and latency. Takes the generation id that other tools return in `_meta.id`.',
+    'Look up what one finished request cost: total cost, tokens, provider and latency. Pass the generation id returned in _meta.id by chat, analyze or generate tools.',
   input: z.object({ id: z.string().min(1).max(200).describe('Generation id, e.g. "gen-…".') }),
   async handler({ id }, ctx) {
     const res = await ctx.or.json<{ data?: Record<string, unknown> }>('read', '/generation', {

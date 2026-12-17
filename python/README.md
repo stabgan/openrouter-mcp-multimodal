@@ -13,11 +13,11 @@ export OPENROUTER_API_KEY=sk-or-v1-...
 uvx mcp-server-openrouter-multimodal
 ```
 
-The launcher pins the npm release to its own version, so `uvx mcp-server-openrouter-multimodal==6.0.0` runs server 6.0.0. Override it:
+The launcher pins the npm release to its own version, so `uvx mcp-server-openrouter-multimodal==6.1.0` runs server 6.1.0. Override it:
 
 ```bash
-export OPENROUTER_MCP_NPM_VERSION=6.0.0   # a different npm release
-export OPENROUTER_MCP_NPM_SPEC=./stabgan-openrouter-mcp-multimodal-6.0.0.tgz   # a local `bun pm pack` tarball (dev/testing)
+export OPENROUTER_MCP_NPM_VERSION=6.1.0   # a different npm release
+export OPENROUTER_MCP_NPM_SPEC=./stabgan-openrouter-mcp-multimodal-6.1.0.tgz   # a local `bun pm pack` tarball (dev/testing)
 ```
 
 `OPENROUTER_MCP_NPM_SPEC` wins over `OPENROUTER_MCP_NPM_VERSION`.

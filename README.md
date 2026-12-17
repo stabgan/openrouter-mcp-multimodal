@@ -81,7 +81,7 @@ bunx @stabgan/openrouter-mcp-multimodal
 }
 ```
 
-Pin a release: `"args": ["@stabgan/openrouter-mcp-multimodal@6.0.0"]`.
+Pin a release: `"args": ["@stabgan/openrouter-mcp-multimodal@6.1.0"]`.
 
 Client config locations: Cursor `.cursor/mcp.json` (project) or Settings → MCP; Claude Desktop `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows); VS Code `.vscode/mcp.json`; Windsurf Settings → MCP.
 
@@ -93,17 +93,17 @@ Client config locations: Cursor `.cursor/mcp.json` (project) or Settings → MCP
 
 | Method | Runtime | Command |
 | :--- | :--- | :--- |
-| **bunx** (recommended) | Bun 1.4+ | `bunx @stabgan/openrouter-mcp-multimodal` (pin `@6.0.0`) |
+| **bunx** (recommended) | Bun 1.4+ | `bunx @stabgan/openrouter-mcp-multimodal` (pin `@6.1.0`) |
 | **bun global** | Bun 1.4+ | `bun add -g @stabgan/openrouter-mcp-multimodal`, then `openrouter-multimodal` |
 | **uvx / pipx** | Python 3.10+ **and** Bun 1.4+ | `uvx mcp-server-openrouter-multimodal` — thin launcher that runs `bunx @stabgan/openrouter-mcp-multimodal@<launcher version>` |
 | **Bun local clone** | Bun 1.4+ | `bun install && bun run build`, then `"command": "bun", "args": ["/path/to/dist/index.js"]` |
-| **Docker Hub** | Docker | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:6.0.0` |
-| **GHCR** | Docker | `ghcr.io/stabgan/openrouter-mcp-multimodal:6.0.0` |
+| **Docker Hub** | Docker | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:6.1.0` |
+| **GHCR** | Docker | `ghcr.io/stabgan/openrouter-mcp-multimodal:6.1.0` |
 | **MCP Registry** | npm or OCI | `io.github.stabgan/openrouter-multimodal` |
 
 ### uvx / pipx details
 
-The Python package is a launcher only. It pins the npm package to its own version and sets `OPENROUTER_OUTPUT_DIR` / `OPENROUTER_INPUT_DIR` to your caller directory when unset (bunx itself runs from a temp directory). Override with `OPENROUTER_MCP_NPM_VERSION=6.0.0` or `OPENROUTER_MCP_NPM_SPEC=/path/to/file.tgz`.
+The Python package is a launcher only. It pins the npm package to its own version and sets `OPENROUTER_OUTPUT_DIR` / `OPENROUTER_INPUT_DIR` to your caller directory when unset (bunx itself runs from a temp directory). Override with `OPENROUTER_MCP_NPM_VERSION=6.1.0` or `OPENROUTER_MCP_NPM_SPEC=/path/to/file.tgz`.
 
 ```bash
 export OPENROUTER_API_KEY=sk-or-v1-...
@@ -117,7 +117,7 @@ Use `-i` (interactive stdio). Avoid `-t` (a TTY corrupts MCP framing on some hos
 
 ```bash
 docker run --rm -i -v "$PWD:/data" -e OPENROUTER_API_KEY=sk-or-v1-... \
-  stabgan/openrouter-mcp-multimodal:6.0.0
+  stabgan/openrouter-mcp-multimodal:6.1.0
 ```
 
 ### Claude Code CLI
@@ -413,8 +413,8 @@ Published artifacts (**npm**, **PyPI/uvx**, **Docker**, **GHCR**) all ship from 
 
 ## Compatibility
 
-Works with any MCP stdio client. Protocol: MCP 2025-11-25 semantics via the official
-TypeScript SDK (backwards-compatible with earlier clients). Runtime: **Bun ≥ 1.4.0**
+Works with any MCP stdio client. Protocol: MCP 2025-11-25 semantics over a minimal newline-delimited JSON-RPC
+stdio transport (backwards-compatible with earlier clients). Runtime: **Bun ≥ 1.4.0**
 (native image transform through `Bun.Image`).
 
 ## License

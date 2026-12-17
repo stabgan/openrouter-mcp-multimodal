@@ -1,25 +1,15 @@
 import path from 'node:path';
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import {
-  CallToolRequestSchema,
-  ErrorCode as McpErrorCode,
-  ListToolsRequestSchema,
-  McpError,
-  type CallToolResult,
-} from '@modelcontextprotocol/sdk/types.js';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { realClock, type Clock } from './clock.ts';
 import type { Config } from './config.ts';
 import type { NetOptions } from './io/fetch-guard.ts';
 import { ErrorCode, ToolError, errorResult } from './errors.ts';
-import { ICONS, SERVER_ICON } from './icons.ts';
 import { JobStore } from './jobs/store.ts';
 import { log } from './log.ts';
-import type { Ctx, Services, Tool, ToolOutput } from './registry.ts';
+import type { CallToolResult, Ctx, Services, Tool, ToolOutput } from './registry.ts';
 import { capText } from './results.ts';
 import { Catalog } from './upstream/catalog.ts';
 import { OpenRouter } from './upstream/client.ts';
-import { VERSION } from './version.ts';
 
 export function createServices(
   cfg: Config,
@@ -105,64 +95,4 @@ export async function callTool(
       spent_usd: Number(services.or.spentUsd.toFixed(6)),
     });
   }
-}
-
-export function createServer(tools: Tool[], services: Services): Server {
-  const byName = new Map<string, Tool>();
-  for (const tool of tools) {
-    for (const name of [tool.name, ...(tool.aliases ?? [])]) {
-      if (byName.has(name)) throw new Error(`Duplicate tool name: ${name}`);
-      byName.set(name, tool);
-    }
-  }
-  // Built once: the list never changes while the process runs.
-  const listed = tools.map((tool) => ({
-    name: tool.name,
-    title: tool.title,
-    description: tool.description,
-    inputSchema: z.toJSONSchema(tool.input, { io: 'input' }) as { type: 'object' },
-    annotations: {
-      title: tool.title,
-      readOnlyHint: tool.readOnly === true,
-      destructiveHint: tool.writesFiles === true,
-      openWorldHint: true,
-    },
-    ...(tool.icon && { icons: ICONS[tool.icon] }),
-  }));
-
-  const server = new Server(
-    {
-      name: 'openrouter-multimodal-server',
-      version: VERSION,
-      title: 'OpenRouter MCP Multimodal',
-      websiteUrl: 'https://github.com/stabgan/openrouter-mcp-multimodal',
-      icons: SERVER_ICON,
-    },
-    { capabilities: { tools: {} } },
-  );
-
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: listed }));
-
-  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
-    const tool = byName.get(request.params.name);
-    if (!tool) {
-      const name = String(request.params.name).slice(0, 128);
-      throw new McpError(McpErrorCode.MethodNotFound, `Unknown tool: ${name}`);
-    }
-    const token = request.params._meta?.progressToken;
-    let sent = 0;
-    const progress: Ctx['progress'] = (message, percent) => {
-      if (token === undefined) return;
-      sent = Math.max(sent + 1, percent ?? 0);
-      void server
-        .notification({
-          method: 'notifications/progress',
-          params: { progressToken: token, progress: sent, message },
-        })
-        .catch(() => {});
-    };
-    return callTool(tool, request.params.arguments, services, { signal: extra.signal, progress });
-  });
-
-  return server;
 }
