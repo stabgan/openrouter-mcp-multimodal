@@ -136,33 +136,42 @@ export async function loadMedia(
     throw new ToolError(ErrorCode.INVALID_INPUT, `${kind} source must be a non-empty string.`);
   }
   const maxBytes = cfg.maxInput[kind];
-  let bytes: Uint8Array;
-  let base64: string | undefined;
   if (source.startsWith('data:')) {
     const parsed = parseBase64DataUrl(source);
     if (!parsed) throw new ToolError(ErrorCode.INVALID_INPUT, `Invalid ${kind} data URL.`);
     if (Math.ceil((parsed.base64.length * 3) / 4) > maxBytes) {
       throw new ToolError(ErrorCode.RESOURCE_TOO_LARGE, `Data URL exceeds ${maxBytes} bytes.`);
     }
-    bytes = Buffer.from(parsed.base64, 'base64');
-    base64 = parsed.base64;
-  } else if (/^https?:\/\//i.test(source)) {
-    bytes = await fetchRemote(
-      source,
-      { timeoutMs: 15_000, maxBytes, maxRedirects: 5 },
-      `Could not fetch ${kind} URL`,
-      ErrorCode.INVALID_INPUT,
-      net,
-    );
-  } else {
-    bytes = await readInputFile(source, cfg, maxBytes);
+    const prefix = Buffer.from(parsed.base64.slice(0, 64), 'base64');
+    if (prefix.length === 0)
+      throw new ToolError(ErrorCode.INVALID_INPUT, `${kind} input is empty.`);
+    const mime = assertKind(sniff(prefix), kind);
+    let decoded: Uint8Array | undefined;
+    // Decode the full payload only when a path actually needs the bytes; data URLs
+    // for audio/video and pass-through media are sent as their original base64.
+    return {
+      get bytes() {
+        return (decoded ??= Buffer.from(parsed.base64, 'base64'));
+      },
+      mime,
+      base64: parsed.base64,
+    };
   }
+  const bytes = /^https?:\/\//i.test(source)
+    ? await fetchRemote(
+        source,
+        { timeoutMs: 15_000, maxBytes, maxRedirects: 5 },
+        `Could not fetch ${kind} URL`,
+        ErrorCode.INVALID_INPUT,
+        net,
+      )
+    : await readInputFile(source, cfg, maxBytes);
   if (bytes.length === 0) throw new ToolError(ErrorCode.INVALID_INPUT, `${kind} input is empty.`);
-  return { bytes, mime: assertKind(sniff(bytes), kind), ...(base64 && { base64 }) };
+  return { bytes, mime: assertKind(sniff(bytes), kind) };
 }
 
 /** Base64 of a byte view, without copying the bytes first. */
-const toBase64 = (b: Uint8Array): string =>
+export const toBase64 = (b: Uint8Array): string =>
   Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString('base64');
 
 export const toDataUrl = (m: Media): string =>

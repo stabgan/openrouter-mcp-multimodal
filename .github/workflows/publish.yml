@@ -9,6 +9,9 @@ concurrency:
   group: release-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  BUN_VERSION: '1.4.5'
+
 jobs:
   ci:
     runs-on: ubuntu-latest
@@ -22,7 +25,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: '1.4.5'
+          bun-version: ${{ env.BUN_VERSION }}
 
       - run: bun install --frozen-lockfile
 
@@ -184,7 +187,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: '1.4.5'
+          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Extract release notes from CHANGELOG
         id: notes

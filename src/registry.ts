@@ -12,6 +12,13 @@ export type ContentBlock =
   | { type: 'image'; data: string; mimeType: string }
   | { type: 'audio'; data: string; mimeType: string };
 
+export interface CallToolResult {
+  content: ContentBlock[];
+  structuredContent?: Record<string, unknown>;
+  isError?: true;
+  _meta?: { code?: string; [key: string]: unknown };
+}
+
 /** What a handler returns. The server turns it into an MCP tool result. */
 export interface ToolOutput {
   /** Human-readable answer. Defaults to pretty-printed `data`. */

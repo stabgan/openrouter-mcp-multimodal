@@ -9,6 +9,7 @@ import {
   chatComplete,
   mediaSource,
   modelId,
+  responseMeta,
   provider,
   routing,
   savePath,
@@ -34,7 +35,7 @@ export const analyzeAudio = defineTool({
   icon: 'audio',
   fieldAliases: { audio_path: 'audio' },
   description:
-    'Answer a question about an audio clip, or transcribe and summarize it, with an audio-capable chat model. For a plain verbatim transcript use speech_to_text.',
+    'Answer a question about an audio clip with an audio-capable chat model. Use for summaries, sound understanding and audio Q&A; for a verbatim transcript use speech_to_text, and to create speech use generate_audio.',
   input: z.object({
     audio,
     question: z.string().max(100_000).optional(),
@@ -70,10 +71,8 @@ export const analyzeAudio = defineTool({
     return {
       text,
       meta: {
-        id: res.id,
-        model: res.model ?? args.model,
+        ...responseMeta(res, args.model),
         finish_reason: res.choices?.[0]?.finish_reason,
-        usage: usageMeta(res.usage),
       },
     };
   },
@@ -176,7 +175,7 @@ export const generateAudio = defineTool({
   writesFiles: true,
   fieldAliases: { input: 'text', prompt: 'text' },
   description:
-    'Speak text aloud: text-to-speech, or audio output from a multimodal chat model. Defaults to hexgrad/kokoro-82m with voice af_alloy and pcm output wrapped as WAV. Returns the audio and, for chat models, its transcript. Find voices and models with search_models(output: ["speech"]).',
+    'Speak text aloud with text-to-speech or chat audio output. Defaults to hexgrad/kokoro-82m, voice af_alloy and pcm output wrapped as WAV; endpoint auto selects speech or chat. Returns the audio and, for chat models, its transcript. Find voices with search_models(output: ["speech"]); use speech_to_text for transcription.',
   input: z.object({
     text: z.string().min(1).max(100_000),
     model: modelId.optional(),
@@ -302,7 +301,7 @@ export const speechToText = defineTool({
   icon: 'audio',
   fieldAliases: { audio_path: 'audio' },
   description:
-    'Transcribe speech from an audio file with a dedicated transcription model (Whisper and similar). Use verbose_json for timestamps and speakers.',
+    'Transcribe speech from an audio file with a dedicated transcription model (Whisper and similar). Use analyze_audio for semantic questions, verbose_json for timestamps/dialogue and diarization, and keyterms for names.',
   input: z.object({
     audio,
     model: modelId.default(STT_MODEL),

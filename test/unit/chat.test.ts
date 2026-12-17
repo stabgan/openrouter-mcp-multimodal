@@ -1,14 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { ErrorCode } from '../../src/errors.ts';
 import {
   chatCompletion,
   getChatCompletionStatus,
   startChatCompletion,
 } from '../../src/tools/chat.ts';
-import { codeOf, harness, json, textOf, type Harness } from '../helpers.ts';
+import { codeOf, harness, json, textOf, type CallToolResult, type Harness } from '../helpers.ts';
 
 const route = 'POST /chat/completions';
 const hi = { messages: [{ role: 'user', content: 'hi' }] };

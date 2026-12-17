@@ -298,7 +298,7 @@ function pinnedLookup(address: string, family: 4 | 6): LookupFunction {
     cb(null, address, family);
   };
 
-  return (hostname, options, callback) => {
+  return (_hostname, options, callback) => {
     if (typeof options === 'function') {
       deliver(options);
       return;
@@ -545,7 +545,7 @@ export function parseBase64DataUrl(source: string): { mediaType: string; base64:
   ).toLowerCase();
 
   // Strip RFC 2045 whitespace - multi-line base64 is common in copy-pasted data URLs.
-  const payload = rawPayload.replace(/\s/g, '');
+  const payload = /\s/.test(rawPayload) ? rawPayload.replace(/\s/g, '') : rawPayload;
 
   // Reject empty or padding-only payloads - they decode to zero bytes but
   // pass consumers' Math.ceil(length * 3 / 4) size estimation.

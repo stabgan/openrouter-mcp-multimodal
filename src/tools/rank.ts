@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { ErrorCode, ToolError } from '../errors.ts';
 import { defineTool } from '../registry.ts';
-import { usageMeta } from '../results.ts';
-import { modelId, provider, routing } from './shared.ts';
+import { modelId, provider, responseMeta, routing } from './shared.ts';
 
 const MAX_DOCUMENTS = 1000;
 const MAX_DOCUMENT_CHARS = 100_000;
@@ -20,7 +19,7 @@ export const rerankDocuments = defineTool({
   title: 'Rerank documents',
   icon: 'rerank',
   description:
-    'Order documents by relevance to a query with a rerank model. Use to pick the best passages from search or retrieval results; returns indexes into your list with scores.',
+    'Order documents by relevance to a query with a rerank model. Use for best-passage selection in RAG; returns original indexes and scores, optionally top_n. Billed per request.',
   input: z
     .object({
       query: z.string().trim().min(1).max(MAX_DOCUMENT_CHARS),
@@ -85,7 +84,7 @@ export const rerankDocuments = defineTool({
     return {
       text: lines.join('\n'),
       data: { model: res.model ?? args.model, results },
-      meta: { id: res.id, model: res.model ?? args.model, usage: usageMeta(res.usage) },
+      meta: responseMeta(res, args.model),
     };
   },
 });
@@ -196,7 +195,7 @@ export const decide = defineTool({
   title: 'Decide',
   icon: 'decide',
   description:
-    'Get calibrated probabilities instead of prose: yes/no (noul), pick-one (choice), rubric score, or typed extraction (extract_*) over text you pass in state. Use for classification, triage and gating decisions.',
+    'Return calibrated probabilities instead of prose: yes/no (noul), pick-one (choice), rubric score, or typed extraction (extract_*) over `state`. Each question has instructions/criteria; use for classification, triage and gating decisions.',
   input: z.object({
     questions,
     state: state.optional().describe('The text or JSON the questions are about.'),
@@ -217,7 +216,7 @@ export const decide = defineTool({
     return {
       text: lines.join('\n'),
       data: { answers, ...(res.truncated && { truncated: true }) },
-      meta: { id: res.id, model: res.model ?? args.model, usage: usageMeta(res.usage) },
+      meta: responseMeta(res, args.model),
     };
   },
 });

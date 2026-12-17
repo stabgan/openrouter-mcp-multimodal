@@ -12,16 +12,19 @@ Guidance for AI coding agents (Cursor, Claude Code, Copilot, Kiro, etc.) working
 ## Runtime
 
 The server requires **Bun >= 1.4** (`engines.bun`). Everything is bundled into one
-`dist/index.js` with `bun build --target=bun`; `@modelcontextprotocol/sdk` and `zod`
-are devDependencies and ship inside the bundle. Image decoding uses built-in
+`dist/` with `bun build --target=bun --splitting`; `zod` is a devDependency and ships inside the bundle; the MCP stdio
+protocol is handled by a minimal JSON-RPC transport in `src/stdio.ts`. Image decoding uses built-in
 `Bun.Image` — there is no `sharp`, no `openai` SDK, and no `dotenv`.
 
 ## Architecture at a glance
 
 ```
-src/main.ts                ← entry: load config, wire stdio transport, shutdown signals
+src/main.ts                ← entry: load config, start stdio server, shutdown signals
+src/stdio.ts               ← minimal MCP stdio JSON-RPC transport; lazy runtime load on first tool call
+src/tool-list.json         ← generated tools/list schemas (scripts/generate-tool-list.ts)
+src/instructions.ts        ← model-facing server instructions for tool routing
 src/config.ts              ← frozen Config from env; dotenv files may only set an allowlist
-src/server.ts              ← builds tools/list from the registry, dispatches calls, validates with zod
+src/server.ts              ← callTool validation/execution and service wiring
 src/registry.ts            ← Tool / ToolOutput / Services / Ctx types + defineTool()
 src/errors.ts              ← ErrorCode taxonomy, ToolError, sanitize, errorResult
 src/log.ts                 ← stderr JSON logger with secret redaction (stdout is MCP only)

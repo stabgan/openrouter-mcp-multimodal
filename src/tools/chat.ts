@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { ErrorCode, ToolError, sanitize } from '../errors.ts';
 import { defineTool, type Ctx, type ToolOutput } from '../registry.ts';
-import { usageMeta } from '../results.ts';
 import {
   cacheHeaders,
   cacheOptions,
@@ -9,6 +8,7 @@ import {
   chatText,
   modelId,
   provider,
+  responseMeta,
   type ChatResponse,
 } from './shared.ts';
 
@@ -142,10 +142,8 @@ function render(
     text,
     ...(Object.keys(data).length > 0 && { data }),
     meta: {
-      id: res.id,
-      model: res.model ?? model,
+      ...responseMeta(res, model),
       finish_reason: finish,
-      usage: usageMeta(res.usage),
       ...(searched && { content_is_untrusted: true }),
     },
   };
@@ -187,7 +185,7 @@ export const chatCompletion = defineTool({
   title: 'Chat completion',
   icon: 'chat',
   description:
-    'Send a conversation to any OpenRouter model and get its reply. Use for text questions, structured output, tool calls and web-grounded answers; for long runs use start_chat_completion.',
+    'Send a conversation to any OpenRouter model and get its reply. Use for text Q&A, reasoning, tool calls, structured JSON (response_format), web_search and provider routing; pass `models` for fallbacks. Use start_chat_completion for long or background work. Defaults to the server model.',
   input: chatInput,
   handler: (args, ctx) => complete(args, ctx, ctx.signal),
 });
@@ -197,7 +195,7 @@ export const startChatCompletion = defineTool({
   title: 'Start chat completion',
   icon: 'chat',
   description:
-    'Start a chat completion in the background and return a job_id at once. Same inputs as chat_completion; poll get_chat_completion_status for the result.',
+    'Start chat_completion in the background and return a job_id immediately. Use for long-running reasoning or web-grounded work; poll get_chat_completion_status to collect the result or cancel. Same inputs as chat_completion.',
   input: chatInput,
   async handler(args, ctx) {
     const job = await ctx.jobs.start(
@@ -216,7 +214,7 @@ export const getChatCompletionStatus = defineTool({
   title: 'Chat completion status',
   icon: 'poll',
   description:
-    'Get the state or result of a job from start_chat_completion. Set cancel to stop a running job; the provider may still bill for it.',
+    'Get the state or final result of a job started with start_chat_completion. Poll job_id until completed, failed or outcome_unknown; set cancel=true to abort a running local job (upstream may still bill).',
   input: z.object({
     job_id: z.string().min(1).max(160),
     cancel: z.boolean().optional(),

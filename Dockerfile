@@ -7,6 +7,7 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
 COPY tsconfig.json ./
+COPY scripts/generate-tool-list.ts ./scripts/
 COPY src/ ./src/
 RUN bun run build
 
@@ -25,7 +26,7 @@ LABEL io.modelcontextprotocol.server.name="io.github.stabgan/openrouter-multimod
 RUN addgroup -S app && adduser -S -G app -h /app app
 WORKDIR /app
 
-COPY --from=builder --chown=app:app /app/dist/index.js ./dist/index.js
+COPY --from=builder --chown=app:app /app/dist ./dist
 COPY --chown=app:app package.json ./
 
 USER app

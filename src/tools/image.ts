@@ -14,7 +14,15 @@ import {
 } from '../io/media.ts';
 import { defineTool, type Ctx } from '../registry.ts';
 import { deliverMany, outputPath, usageMeta } from '../results.ts';
-import { chatComplete, mediaSource, modelId, provider, routing, savePath } from './shared.ts';
+import {
+  chatComplete,
+  mediaSource,
+  modelId,
+  provider,
+  responseMeta,
+  routing,
+  savePath,
+} from './shared.ts';
 
 /** Data URLs for a 20 MiB file are about 28M characters; the byte cap is enforced by loadMedia. */
 const source = mediaSource(64_000_000);
@@ -33,7 +41,7 @@ export const analyzeImage = defineTool({
   icon: 'image',
   fieldAliases: { image_path: 'image' },
   description:
-    'Answer a question about one or more images with a vision model. Accepts local paths, http(s) URLs or data URLs; use for describing, reading text in, or comparing images.',
+    'Answer a question about one or more images with a vision model. Use for OCR, captioning, comparison and visual Q&A; `image` accepts a sandboxed path, http(s) URL or data URL and `images` adds up to 8. Use generate_image to create images.',
   input: z.object({
     image: source.describe('Path, http(s) URL or data URL.'),
     images: z.array(source).max(8).optional().describe('Further images to compare against.'),
@@ -58,7 +66,7 @@ export const analyzeImage = defineTool({
     });
     return {
       text: text.trim(),
-      meta: { id: res.id, model: res.model ?? model, usage: usageMeta(res.usage) },
+      meta: responseMeta(res, model),
     };
   },
 });
@@ -110,7 +118,7 @@ export const generateImage = defineTool({
   writesFiles: true,
   fieldAliases: { input_references: 'input_images' },
   description:
-    'Create images from a text prompt, optionally guided by reference images. Works with chat-capable image models and with image-only models; the right endpoint is chosen from the model unless you set `endpoint`.',
+    'Create images from a prompt, optionally guided by reference `input_images`. endpoint auto picks chat for text+image models and /images for image-only models; set endpoint explicitly to override. Save with save_path for large outputs. Billed per request.',
   input: z.object({
     prompt: z.string().min(1).max(100_000),
     model: modelId.default(DEFAULT_IMAGE_MODEL),

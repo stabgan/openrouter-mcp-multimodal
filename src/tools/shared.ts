@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Config } from '../config.ts';
 import { ErrorCode, ToolError } from '../errors.ts';
+import { usageMeta } from '../results.ts';
 import type { Ctx } from '../registry.ts';
 
 /** Schema pieces shared by several tools. Every string and array has an upper bound. */
@@ -97,6 +98,14 @@ export interface ChatRequest {
   requireText?: boolean;
   /** Defaults to the call's own signal. */
   signal?: AbortSignal;
+}
+
+/** Standard `_meta` for a model call's result. */
+export function responseMeta(
+  res: { id?: string; model?: string; usage?: Record<string, unknown> },
+  model?: string,
+): Record<string, unknown> {
+  return { id: res.id, model: res.model ?? model, usage: usageMeta(res.usage) };
 }
 
 /** One paid chat completion: builds the body, posts it once, and pulls out the first choice's text. */
