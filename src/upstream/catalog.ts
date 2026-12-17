@@ -1,8 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { writeAtomic } from '../io/sandbox.ts';
-import { parseJson } from '../json.ts';
-import type { OpenRouter } from './client.ts';
+import { parseJson, type OpenRouter } from './client.ts';
 
 export interface Model {
   id: string;

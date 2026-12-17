@@ -2,7 +2,7 @@
   "name": "@stabgan/openrouter-mcp-multimodal",
   "version": "6.1.0",
   "mcpName": "io.github.stabgan/openrouter-multimodal",
-  "description": "MCP server for OpenRouter on Bun: chat with 700+ models, analyze and generate images, audio and video from local files, speech, embeddings, reranking, structured decisions and async jobs",
+  "description": "Lean MCP server on Bun for OpenRouter: 19 sandboxed tools for chat, vision, audio, video, speech, embeddings, rerank and structured decisions. ~17 ms startup, no runtime dependencies.",
   "type": "module",
   "bin": {
     "openrouter-multimodal": "dist/index.js"

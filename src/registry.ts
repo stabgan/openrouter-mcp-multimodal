@@ -1,7 +1,19 @@
 import type { z } from 'zod';
-import type { Clock } from './clock.ts';
+import type { Clock } from './upstream/client.ts';
 import type { Config } from './config.ts';
-import type { IconKey } from './icons.ts';
+export type IconKey =
+  | 'chat'
+  | 'image'
+  | 'audio'
+  | 'video'
+  | 'search'
+  | 'info'
+  | 'check'
+  | 'rerank'
+  | 'health'
+  | 'poll'
+  | 'embed'
+  | 'decide';
 import type { NetOptions } from './io/fetch-guard.ts';
 import type { JobStore } from './jobs/store.ts';
 import type { Catalog } from './upstream/catalog.ts';

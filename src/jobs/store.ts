@@ -2,8 +2,8 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { ErrorCode, ToolError } from '../errors.ts';
 import { writeAtomic } from '../io/sandbox.ts';
-import { parseJson } from '../json.ts';
-import { log } from '../log.ts';
+import { parseJson } from '../upstream/client.ts';
+import { log } from '../errors.ts';
 
 export const JOB_STATES = [
   'running',

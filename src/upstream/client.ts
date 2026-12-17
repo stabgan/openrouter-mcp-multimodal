@@ -1,6 +1,4 @@
-import { realClock, type Clock } from '../clock.ts';
 import { ErrorCode, ToolError, sanitize, type ErrorMeta } from '../errors.ts';
-import { parseJson } from '../json.ts';
 import { VERSION } from '../version.ts';
 
 /**
@@ -32,6 +30,24 @@ export interface ClientOptions {
   sessionBudgetUsd?: number;
   fetch?: typeof fetch;
   clock?: Clock;
+}
+
+/** Time as the server sees it, so tests can run waits and retries without waiting. */
+export interface Clock {
+  sleep(ms: number): Promise<unknown>;
+  now(): number;
+}
+
+export const realClock: Clock = { sleep: (ms) => Bun.sleep(ms), now: () => Date.now() };
+
+/** Cheap pre-check for the `__proto__` guard; also matches the escaped spelling `\\u005f_proto__`. */
+const MAYBE_PROTO = /__proto__|\\u005f/i;
+
+/** Parse JSON from an upstream or cache boundary without accepting `__proto__` keys. */
+export function parseJson(raw: string): unknown {
+  return MAYBE_PROTO.test(raw)
+    ? JSON.parse(raw, (key, value) => (key === '__proto__' ? undefined : value))
+    : JSON.parse(raw);
 }
 
 const MiB = 1024 * 1024;

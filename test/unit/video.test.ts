@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Clock } from '../../src/clock.ts';
+import type { Clock } from '../../src/upstream/client.ts';
 import { ErrorCode } from '../../src/errors.ts';
 import { callTool } from '../../src/server.ts';
 import { analyzeVideo, generateVideo, getVideoStatus } from '../../src/tools/video.ts';
