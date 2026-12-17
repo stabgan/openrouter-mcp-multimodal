@@ -4,6 +4,8 @@
 
 | Version | Supported |
 | :------ | :-------- |
+| 6.1.x   | ✅ |
+| 6.0.x   | ✅ |
 | 5.1.x   | ✅ |
 | 5.0.x   | ✅ |
 | 4.8.x   | ✅ |
@@ -50,9 +52,9 @@ OPENROUTER_OUTPUT_DIR=./output   # save_path writes
 | ID | Severity | Fixed in | Summary |
 | :- | :- | :- | :- |
 | [GHSA-3q7p-736f-x44v](https://github.com/stabgan/openrouter-mcp-multimodal/security/advisories/GHSA-3q7p-736f-x44v) | Medium | **4.5.2** | `analyze_image` / `analyze_audio` / `analyze_video` read arbitrary local files without sandbox. |
-| Async `job_id` path traversal | — | **4.7.0** | Malicious `job_id` could escape the jobs directory before disk read; blocked by id validation + path resolution. No public GHSA filed. |
+| [GHSA-cc4g-q6g3-6549](https://github.com/stabgan/openrouter-mcp-multimodal/security/advisories/GHSA-cc4g-q6g3-6549) | Medium | **4.7.0** | Malicious `job_id` could escape the jobs directory before disk read; blocked by id validation + path resolution. |
 | DNS rebinding SSRF | — | **4.8.0** | Connect-time DNS re-resolution could bypass pre-flight SSRF checks; mitigated by IP-pinned HTTP(S) fetches. No public GHSA filed. |
-| Secret-file upload and raw image fallback | — | **5.2.0 / Bun rewrite** | Inputs are size-capped, magic-byte sniffed, secret names denied, and undecodable bytes are never sent upstream. |
-| Double billing on ambiguous paid retry | — | **5.2.0 / Bun rewrite** | Retries at the single HTTP client are limited to provably unsent failures. |
+| Secret-file upload and raw image fallback | — | **6.0.0** | Inputs are size-capped, magic-byte sniffed, secret names denied, and undecodable bytes are never sent upstream. |
+| Double billing on ambiguous paid retry | — | **6.0.0** | Retries at the single HTTP client are limited to provably unsent failures. |
 
 Post-mortem for the analyze-path issue: [`docs/solutions/security-issues/analyze-path-traversal-ghsa-3q7p-736f-x44v.md`](docs/solutions/security-issues/analyze-path-traversal-ghsa-3q7p-736f-x44v.md).
