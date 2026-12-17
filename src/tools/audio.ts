@@ -13,8 +13,10 @@ import {
   savePath,
 } from './shared.ts';
 
-const TTS_MODEL = 'deepgram/flux-tts:free';
-const TTS_VOICE = 'flux-alexis-en';
+const TTS_MODEL = 'hexgrad/kokoro-82m';
+const TTS_VOICE = 'af_alloy';
+/** PCM is accepted by every Kokoro provider and is wrapped in a WAV header on return. */
+const TTS_FORMAT = 'pcm';
 const CHAT_MODEL = 'openai/gpt-audio';
 const CHAT_VOICE = 'alloy';
 const ANALYZE_MODEL = 'google/gemini-2.5-flash';
@@ -173,7 +175,7 @@ export const generateAudio = defineTool({
   writesFiles: true,
   fieldAliases: { input: 'text', prompt: 'text' },
   description:
-    'Speak text aloud: text-to-speech, or audio output from a multimodal chat model. Returns the audio and, for chat models, its transcript. Find voices and models with search_models(output: ["speech"]).',
+    'Speak text aloud: text-to-speech, or audio output from a multimodal chat model. Defaults to hexgrad/kokoro-82m with voice af_alloy and pcm output wrapped as WAV. Returns the audio and, for chat models, its transcript. Find voices and models with search_models(output: ["speech"]).',
   input: z.object({
     text: z.string().min(1).max(100_000),
     model: modelId.optional(),
@@ -187,7 +189,7 @@ export const generateAudio = defineTool({
     response_format: z
       .enum(['mp3', 'wav', 'opus', 'flac', 'aac', 'pcm'])
       .optional()
-      .describe('speech endpoint only. Default mp3.'),
+      .describe('speech endpoint only. Default pcm, returned as WAV.'),
     speed: z.number().min(0.25).max(4).optional().describe('speech endpoint only.'),
     instructions: z.string().max(10_000).optional().describe('Delivery style, e.g. "calm, slow".'),
     save_path: savePath,
@@ -212,8 +214,8 @@ export const generateAudio = defineTool({
     let meta: Record<string, unknown>;
     if (kind === 'speech') {
       const model = args.model ?? TTS_MODEL;
-      const voice = args.voice ?? (args.model ? undefined : TTS_VOICE);
-      const format = args.response_format ?? 'mp3';
+      const voice = args.voice ?? (model === TTS_MODEL ? TTS_VOICE : undefined);
+      const format = args.response_format ?? TTS_FORMAT;
       const res = await ctx.or.bytes('paid', '/audio/speech', {
         method: 'POST',
         signal: ctx.signal,

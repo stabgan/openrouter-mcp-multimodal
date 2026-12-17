@@ -151,24 +151,22 @@ describe('generate_audio, chat endpoint', () => {
 });
 
 describe('generate_audio, speech endpoint', () => {
-  test('posts the TTS body with the free default model and voice, and returns the bytes inline', async () => {
+  test('posts the TTS body with the default model, voice and pcm format, and returns inline WAV', async () => {
     const h = harness();
     h.fake.on(
       'POST /audio/speech',
-      new Response(MP3, { headers: { 'content-type': 'audio/mpeg' } }),
+      new Response(PCM, { headers: { 'content-type': 'audio/pcm' } }),
     );
     const res = await h.call(generateAudio, { text: 'Hello' });
     expect(h.fake.last('POST /audio/speech').body).toEqual({
-      model: 'deepgram/flux-tts:free',
+      model: 'hexgrad/kokoro-82m',
       input: 'Hello',
-      response_format: 'mp3',
-      voice: 'flux-alexis-en',
+      response_format: 'pcm',
+      voice: 'af_alloy',
     });
-    expect(res.content.at(-1)).toMatchObject({
-      type: 'audio',
-      mimeType: 'audio/mpeg',
-      data: MP3.toString('base64'),
-    });
+    expect(res.structuredContent?.mime).toBe('audio/wav');
+    expect(res.structuredContent?.bytes).toBe(PCM.length + 44);
+    expect(res.content.at(-1)).toMatchObject({ type: 'audio', mimeType: 'audio/wav' });
   });
 
   test('forwards model, voice, speed, instructions, format and routing; the legacy names work', async () => {
