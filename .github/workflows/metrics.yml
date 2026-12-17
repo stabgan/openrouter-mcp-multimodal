@@ -1,0 +1,43 @@
+name: Harvest metrics
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout metrics branch
+        uses: actions/checkout@v7
+        with:
+          ref: metrics
+          path: metrics
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Harvest usage and downloads
+        working-directory: metrics
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.METRICS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: node scripts/harvest-metrics.mjs
+
+      - name: Commit snapshot to metrics
+        working-directory: metrics
+        run: |
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add metrics/
+          if git diff --cached --quiet; then
+            echo "No new metrics to commit"
+            exit 0
+          fi
+          git commit -m "metrics: snapshot $(date -u +%Y-%m-%d)"
+          git push origin HEAD:metrics
