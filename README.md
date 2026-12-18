@@ -17,7 +17,7 @@
   <a href="https://bun.sh"><img src="https://img.shields.io/badge/bun-%E2%89%A51.4-f472b6?logo=bun&logoColor=white" alt="Bun 1.4+" /></a>
 </p>
 
-<p align="center"><a href="https://github.com/stabgan/openrouter-mcp-multimodal-video">▶ Watch the 60-second launch film</a></p>
+<p align="center"><a href="https://github.com/stabgan/launch-video-generation">▶ Watch the 60-second launch film</a></p>
 
 ## Quick start
 
