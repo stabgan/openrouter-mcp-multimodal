@@ -1,5 +1,5 @@
 # Both FROM lines pin the same digest; Dependabot cannot update an ARG-defined base image.
-FROM oven/bun:1.4-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS builder
+FROM oven/bun:1.5-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS builder
 WORKDIR /app
 
 COPY package.json bun.lock ./
@@ -10,7 +10,7 @@ COPY scripts/generate-tool-list.ts ./scripts/
 COPY src/ ./src/
 RUN bun run build
 
-FROM oven/bun:1.4-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
+FROM oven/bun:1.5-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645
 ARG IMAGE_VERSION=dev
 
 # io.modelcontextprotocol.server.name MUST match server.json `name` for MCP Registry verification.
