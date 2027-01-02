@@ -2,6 +2,25 @@
 
 All notable changes to `@stabgan/openrouter-mcp-multimodal` are recorded here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.0] — 2027-01-02
+
+### Security and distribution
+
+- Reject sandboxed media reads through credential directories, including credential roots.
+- Update lint dependencies to remove four moderate audit findings.
+- Validate MCP Registry metadata and publish with GitHub OIDC after release. Support registry-only recovery for issue #75.
+
+### OpenRouter and performance
+
+- Add opt-in prompt caching, processing tiers, parallel tool calls and web search controls for synchronous and background chat.
+- Validate TEE routing, prefer exact catalog variants, and filter models by context length, supported parameters and open weights.
+- Share the first disk cache read across concurrent requests to avoid redundant network calls.
+
+### Compatibility
+
+- Fix Windows builds and Python bunx dispatch. Bound uvx smoke test requests.
+- Use Bun 1.5.0 for releases and Docker 1.5 while retaining the Bun 1.4 minimum. Update the MCP test client and TypeScript tooling.
+
 ## [6.1.1] — 2026-12-18
 
 Security, budget and reliability hardening for the 6.1 line.

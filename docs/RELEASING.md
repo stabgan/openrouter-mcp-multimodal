@@ -4,9 +4,9 @@ Manual, tag-driven releases. Every release lands on all channels from one commit
 
 | Channel        | Artifact                                    | Example                                                 |
 | :------------- | :------------------------------------------ | :------------------------------------------------------ |
-| **npm**        | `@stabgan/openrouter-mcp-multimodal`        | `bunx @stabgan/openrouter-mcp-multimodal@6.1.1`         |
+| **npm**        | `@stabgan/openrouter-mcp-multimodal`        | `bunx @stabgan/openrouter-mcp-multimodal@6.2.0`         |
 | **PyPI**       | `mcp-server-openrouter-multimodal`          | `uvx mcp-server-openrouter-multimodal`                  |
-| **Docker Hub** | `stabgan/openrouter-mcp-multimodal`         | `docker run -i stabgan/openrouter-mcp-multimodal:6.1.1` |
+| **Docker Hub** | `stabgan/openrouter-mcp-multimodal`         | `docker run -i stabgan/openrouter-mcp-multimodal:6.2.0` |
 | **GHCR**       | `ghcr.io/stabgan/openrouter-mcp-multimodal` | same tag                                                |
 | **GitHub**     | tag `vX.Y.Z` + Release                      | notes from `CHANGELOG.md`                               |
 | **MCP Registry** | [server manifest](../server.json) | [latest public version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.stabgan%2Fopenrouter-multimodal/versions/latest) |

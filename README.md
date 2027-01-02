@@ -42,17 +42,17 @@ Add it to an MCP client:
 }
 ```
 
-Pin a release with `@stabgan/openrouter-mcp-multimodal@6.1.1`. Client config paths: Cursor `.cursor/mcp.json` or Settings → MCP; Claude Desktop `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows); VS Code `.vscode/mcp.json`; Windsurf Settings → MCP.
+Pin a release with `@stabgan/openrouter-mcp-multimodal@6.2.0`. Client config paths: Cursor `.cursor/mcp.json` or Settings → MCP; Claude Desktop `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows); VS Code `.vscode/mcp.json`; Windsurf Settings → MCP.
 
 ## Install
 
 | Method                 | Requirements              | Command                                                                                     |
 | :--------------------- | :------------------------ | :------------------------------------------------------------------------------------------ |
-| **bunx** (recommended) | Bun 1.4+                  | `bunx @stabgan/openrouter-mcp-multimodal` (pin `@6.1.1`)                                    |
+| **bunx** (recommended) | Bun 1.4+                  | `bunx @stabgan/openrouter-mcp-multimodal` (pin `@6.2.0`)                                    |
 | **bun global**         | Bun 1.4+                  | `bun add -g @stabgan/openrouter-mcp-multimodal`, then `openrouter-multimodal`               |
-| **uvx / pipx**         | Python 3.10+ and Bun 1.4+ | `uvx mcp-server-openrouter-multimodal` (pin `OPENROUTER_MCP_NPM_VERSION=6.1.1`)             |
-| **Docker Hub**         | Docker                    | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:6.1.1`      |
-| **GHCR**               | Docker                    | `ghcr.io/stabgan/openrouter-mcp-multimodal:6.1.1`                                           |
+| **uvx / pipx**         | Python 3.10+ and Bun 1.4+ | `uvx mcp-server-openrouter-multimodal` (pin `OPENROUTER_MCP_NPM_VERSION=6.2.0`)             |
+| **Docker Hub**         | Docker                    | `docker run --rm -i -e OPENROUTER_API_KEY=... stabgan/openrouter-mcp-multimodal:6.2.0`      |
+| **GHCR**               | Docker                    | `ghcr.io/stabgan/openrouter-mcp-multimodal:6.2.0`                                           |
 | **Local clone**        | Bun 1.4+                  | `bun install && bun run build`, then `"command": "bun", "args": ["/path/to/dist/index.js"]` |
 | **MCP Registry**       | npm or OCI                | `io.github.stabgan/openrouter-multimodal`                                                   |
 
@@ -96,7 +96,13 @@ Failures return `{ isError: true, _meta: { code, … } }` with hints such as `re
 | `OPENROUTER_MAX_TOKENS`         | unset                          | Default chat completion token cap                      |
 | `OPENROUTER_LOG_LEVEL`          | `info`                         | `error`, `warn`, `info`, `debug`                       |
 
-For [encrypted inference](https://openrouter.ai/blog/announcements/tee-encrypted-inference/), use a chat model such as `z-ai/glm-5.3-flash:tee` or set `"provider": {"tee": true}`. OpenRouter sees the request before encrypting it for the provider's enclave. A catalog match only confirms the base model exists. The request can fail if no eligible endpoint is available.
+Use `search_models` with `{"min_context_length":128000,"supported_parameters":["tools","structured_outputs"],"is_open_weight":true}` to filter the catalog before calling a model. Check the selected endpoint for availability.
+
+Both chat tools accept `parallel_tool_calls`, `service_tier`, `cache_control`, `prompt_cache_key` and `prompt_cache_options`. [Prompt caching](https://openrouter.ai/docs/guides/best-practices/prompt-caching) reuses input work. The existing `cache` option reuses whole responses. Premium tiers and longer cache writes may cost more. All new controls are opt-in.
+
+For [web search](https://openrouter.ai/docs/guides/features/server-tools/web-search), try `"web_search":{"engine":"exa","max_uses":2,"max_total_results":6,"max_characters":1500}`. Native search engines may ignore limits. These settings cannot guarantee a spending ceiling.
+
+For [encrypted inference](https://openrouter.ai/blog/announcements/tee-encrypted-inference/), use a chat model such as `z-ai/glm-5.3-flash:tee` or set `"provider": {"tee": true}`. OpenRouter sees the request before encrypting it for the provider's enclave. Lookup prefers an exact variant and falls back to the base catalog record when needed. The request can fail if no eligible endpoint is available.
 
 See [`.env.example`](./.env.example) for input/output caps, image quality, video polling, provider routing defaults and uvx overrides. Bun auto-loads `.env`, but only `OPENROUTER_API_KEY`, default model names and `OPENROUTER_LOG_LEVEL` may come from a dotenv file; sandbox roots, endpoint settings and limits are read only from the real process environment.
 

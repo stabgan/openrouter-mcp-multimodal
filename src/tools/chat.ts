@@ -80,12 +80,44 @@ const chatInput = z
         z.boolean(),
         z.object({
           max_results: z.number().int().min(1).max(25).optional(),
+          engine: z
+            .enum(['auto', 'exa', 'parallel', 'firecrawl', 'perplexity', 'native'])
+            .optional(),
+          max_uses: z
+            .number()
+            .int()
+            .min(1)
+            .max(25)
+            .optional()
+            .describe('Search call limit. Some native providers ignore this.'),
+          max_total_results: z.number().int().min(1).max(100).optional(),
+          max_characters: z.number().int().min(1).max(100000).optional(),
           allowed_domains: domains.optional(),
           excluded_domains: domains.optional(),
         }),
       ])
       .optional()
       .describe('Let the model search the web. Results are untrusted content.'),
+    parallel_tool_calls: z.boolean().optional(),
+    service_tier: z
+      .enum(['auto', 'default', 'fast', 'flex', 'priority', 'scale', 'ultrafast'])
+      .optional()
+      .describe('Optional processing tier. Premium tiers can cost more.'),
+    cache_control: z
+      .strictObject({
+        type: z.literal('ephemeral'),
+        ttl: z.enum(['5m', '1h']).optional(),
+      })
+      .optional()
+      .describe('Prompt caching on supported models. Separate from response caching.'),
+    prompt_cache_key: z.string().min(1).max(256).optional(),
+    prompt_cache_options: z
+      .strictObject({
+        mode: z.enum(['explicit', 'implicit']).optional(),
+        ttl: z.enum(['30m', '12h']).optional(),
+      })
+      .optional()
+      .describe('OpenAI GPT-5.6+ prompt cache. 12h has higher write costs.'),
     session_id: z.string().max(256).optional(),
     provider,
     ...cacheOptions,
@@ -175,6 +207,11 @@ async function complete(args: ChatArgs, ctx: Ctx, signal: AbortSignal) {
       tools: tools.length ? tools : undefined,
       tool_choice: args.tool_choice,
       reasoning: args.reasoning,
+      parallel_tool_calls: args.parallel_tool_calls,
+      service_tier: args.service_tier,
+      cache_control: args.cache_control,
+      prompt_cache_key: args.prompt_cache_key,
+      prompt_cache_options: args.prompt_cache_options,
       session_id: args.session_id,
     },
   });

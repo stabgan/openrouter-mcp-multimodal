@@ -324,7 +324,7 @@ describe('generate_image on the images endpoint', () => {
   });
 
   test('an image above the inline cap is saved under openrouter-output, not dropped', async () => {
-    const h = harness({ OPENROUTER_MAX_INLINE_IMAGE_BYTES: '100' });
+    const h = harness({ OPENROUTER_MAX_INLINE_IMAGE_BYTES: String(PNG.length - 1) });
     h.fake.on('POST /images', json({ data: [{ b64_json: b64(PNG) }] }));
     const res = await h.call(generateImage, { prompt: 'x', endpoint: 'images' });
     const [image] = res.structuredContent?.images as Array<{ path: string }>;

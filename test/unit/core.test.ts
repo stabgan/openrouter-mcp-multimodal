@@ -122,6 +122,40 @@ describe('catalog', () => {
     for (const res of results) expect(res.structuredContent?.valid).toBe(true);
   });
 
+  test('prefers real TEE records and intersects capability filters before pagination', async () => {
+    const h = harness();
+    const variant = {
+      id: 'acme/m:tee',
+      context_length: 128000,
+      is_open_weight: true,
+      supported_parameters: ['tools', 'structured_outputs'],
+      pricing: { prompt: '0.01' },
+    };
+    h.fake.on(
+      'GET /models',
+      json({
+        data: [
+          { id: 'acme/m' },
+          variant,
+          { ...variant, id: 'b/y', context_length: 1000 },
+          { ...variant, id: 'c/y', supported_parameters: ['tools'] },
+          { ...variant, id: 'd/y', is_open_weight: false },
+        ],
+      }),
+    );
+    const info = await h.call(getModelInfo, { model: 'ACME/M:TEE:nitro' });
+    expect(info.structuredContent).toMatchObject(variant);
+    const res = await h.call(searchModels, {
+      min_context_length: 128000,
+      is_open_weight: true,
+      supported_parameters: variant.supported_parameters,
+      limit: 1,
+    });
+    expect(res.structuredContent).toMatchObject({ total: 1, models: [{ id: variant.id }] });
+    expect((await h.call(searchModels, { query: ':tee' })).structuredContent?.total).toBe(1);
+    expect(h.fake.count('GET /models')).toBe(1);
+  });
+
   test('object-prototype names are not models', async () => {
     const h = harness();
     h.fake.on('GET /models', json(models));
