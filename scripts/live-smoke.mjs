@@ -54,7 +54,7 @@ try {
 
   const validated = await client.callTool({
     name: 'validate_model',
-    arguments: { model: 'openai/gpt-4o' },
+    arguments: { model: 'openrouter/free' },
   });
   if (validated.isError || validated.structuredContent?.valid !== true) {
     throw new Error(`validate_model failed: ${JSON.stringify(validated)}`);
@@ -79,11 +79,12 @@ try {
   }
   const text = chat.content?.find((block) => block.type === 'text')?.text?.trim();
   if (!text) throw new Error('chat_completion returned no text');
-  const cost = Number(chat._meta?.usage?.cost ?? 0);
+  const cost = chat._meta?.usage?.cost;
+  if (typeof cost !== 'number') throw new Error('Live response omitted usage.cost');
   if (!Number.isFinite(cost) || cost > budgetUsd) {
     throw new Error(`live call cost $${cost} exceeded the $${budgetUsd} cap`);
   }
-  console.log(`✓ chat_completion via openrouter/free ($${cost.toFixed(6)}): ${text.slice(0, 80)}`);
+  console.log(`OK chat_completion via openrouter/free ($${cost.toFixed(6)}, ${chat._meta.usage.total_tokens ?? 'unknown'} tokens)`);
   console.log(`Live smoke: PASS (session cap $${budgetUsd})`);
 } catch (err) {
   failed = true;
