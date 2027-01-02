@@ -324,3 +324,10 @@ jobs:
             pypi-dist/*
           generate_release_notes: false
           make_latest: true
+
+  mcp-registry:
+    needs: github-release
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/mcp-registry.yml

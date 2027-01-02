@@ -9,6 +9,11 @@ Manual, tag-driven releases. Every release lands on all channels from one commit
 | **Docker Hub** | `stabgan/openrouter-mcp-multimodal`         | `docker run -i stabgan/openrouter-mcp-multimodal:6.1.1` |
 | **GHCR**       | `ghcr.io/stabgan/openrouter-mcp-multimodal` | same tag                                                |
 | **GitHub**     | tag `vX.Y.Z` + Release                      | notes from `CHANGELOG.md`                               |
+| **MCP Registry** | [server manifest](../server.json) | [latest public version](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.stabgan%2Fopenrouter-multimodal/versions/latest) |
+
+After GitHub Release succeeds, [MCP Registry](../.github/workflows/mcp-registry.yml) checks that the manifest matches the latest release, waits for npm, validates the metadata, signs in with GitHub OIDC and publishes. The job then reads the public latest version back. An identical active version is safe to retry.
+
+To repair a missing listing without rebuilding packages, run **Actions > MCP Registry > Run workflow** on `main` while its version matches the latest GitHub release. Verify the public version and all three package references before closing the issue. A registry failure leaves published packages intact. If a version already exists with different metadata, investigate before cutting a new release.
 
 Pushing to `main` runs CI only; it does **not** publish. A `v*` tag push triggers [`.github/workflows/publish.yml`](../.github/workflows/publish.yml), which verifies the tag matches `package.json`, runs `bun run ci` once, builds `dist/` once, then publishes every channel with supply-chain attestations.
 

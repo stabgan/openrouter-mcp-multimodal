@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.stabgan/openrouter-multimodal",
-  "description": "Lean MCP server on Bun for OpenRouter: 19 sandboxed tools for chat, vision, audio, video, speech, embeddings, rerank and decisions. ~17 ms startup, no runtime dependencies.",
+  "description": "19 OpenRouter tools for chat, images, audio, video, embeddings, reranking and decisions on Bun.",
   "repository": {
     "url": "https://github.com/stabgan/openrouter-mcp-multimodal",
     "source": "github"
