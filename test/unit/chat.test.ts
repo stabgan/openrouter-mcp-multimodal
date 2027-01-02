@@ -40,6 +40,23 @@ async function settled(h: Harness, jobId: string): Promise<CallToolResult> {
 }
 
 describe('chat_completion request', () => {
+  test('validates TEE routing and preserves routing suffixes upstream', async () => {
+    const h = harness();
+    const invalid = await h.call(chatCompletion, { ...hi, provider: { tee: 'false' } });
+    expect(codeOf(invalid)).toBe(ErrorCode.INVALID_INPUT);
+    expect(h.fake.requests).toHaveLength(0);
+    h.fake.on(route, reply({ content: 'ok' }));
+    await h.call(chatCompletion, {
+      ...hi,
+      model: 'acme/m1:tee',
+      provider: { tee: true, zdr: true },
+    });
+    expect(h.fake.last(route).body).toMatchObject({
+      model: 'acme/m1:tee',
+      provider: { tee: true, zdr: true },
+    });
+  });
+
   test('sends current field names and defaults for a typical call', async () => {
     const h = harness({ OPENROUTER_PROVIDER_SORT: 'price' });
     h.fake.on(route, reply({ content: 'hello' }));

@@ -31,12 +31,13 @@ export const provider = z
     allow_fallbacks: z.boolean().optional(),
     require_parameters: z.boolean().optional(),
     data_collection: z.enum(['allow', 'deny']).optional(),
+    tee: z.boolean().optional(),
     zdr: z.boolean().optional(),
     sort: z.union([z.string().max(32), z.looseObject({})]).optional(),
   })
   .optional()
   .describe(
-    'OpenRouter provider routing: order, only, ignore, sort, data_collection, zdr, max_price and others.',
+    'OpenRouter provider routing: order, only, ignore, sort, data_collection, tee, zdr, max_price and others.',
   );
 
 export const cacheOptions = {

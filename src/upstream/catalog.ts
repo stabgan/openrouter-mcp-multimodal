@@ -27,7 +27,7 @@ export interface ModelQuery {
  * Suffixes that change routing, not which catalog entry is used. `:free` and
  * `:batch` are separate catalog entries with their own pricing, so they stay.
  */
-const ROUTING_SUFFIX = /:(nitro|floor|exacto|online)$/i;
+const ROUTING_SUFFIX = /:(nitro|floor|exacto|online|tee)$/i;
 
 /** Drop every trailing routing suffix: `a/b:free:nitro` → `a/b:free`. */
 export function catalogId(id: string): string {
@@ -53,7 +53,7 @@ export class Catalog {
   private loadedAt = 0;
   private retryAt = 0;
   private inflight: Promise<void> | null = null;
-  private fileChecked = false;
+  private fileLoad?: Promise<void>;
   /** True when an older copy is being served while a refresh runs or after one failed. */
   stale = false;
 
@@ -77,8 +77,6 @@ export class Catalog {
   }
 
   private async loadFile(): Promise<void> {
-    if (this.fileChecked) return;
-    this.fileChecked = true;
     if (!this.cachePath) return;
     try {
       const file = Bun.file(this.cachePath);
@@ -154,7 +152,7 @@ export class Catalog {
 
   /** Make sure a usable copy is loaded. Concurrent callers share one refresh. */
   async ensure(): Promise<void> {
-    await this.loadFile();
+    await (this.fileLoad ??= this.loadFile());
     const now = this.now();
     if (this.loadedAt && now - this.loadedAt < this.ttlMs) return;
     if (this.loadedAt) {

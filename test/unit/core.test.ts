@@ -106,6 +106,22 @@ describe('client', () => {
 });
 
 describe('catalog', () => {
+  test('concurrent first lookups share the fresh disk cache without fetching', async () => {
+    const h = harness();
+    await Bun.write(
+      path.join(h.cfg.stateDir, 'catalog.json'),
+      JSON.stringify({
+        savedAt: Date.now(),
+        models: models.data,
+      }),
+    );
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () => h.call(validateModel, { model: 'openai/gpt-4o:tee' })),
+    );
+    expect(h.fake.requests).toHaveLength(0);
+    for (const res of results) expect(res.structuredContent?.valid).toBe(true);
+  });
+
   test('object-prototype names are not models', async () => {
     const h = harness();
     h.fake.on('GET /models', json(models));
@@ -125,6 +141,7 @@ describe('catalog', () => {
   });
 
   test(':free is a catalog variant; routing suffixes are not', async () => {
+    expect(catalogId('a/b:batch:TEE:floor')).toBe('a/b:batch');
     expect(catalogId('meta/llama:free:nitro')).toBe('meta/llama:free');
     expect(catalogId('openai/gpt-4o:floor:online')).toBe('openai/gpt-4o');
     const h = harness();
@@ -148,10 +165,21 @@ describe('catalog', () => {
 });
 
 describe('sandbox and media', () => {
+  test('refuses media under a credential directory even when it is the input root', async () => {
+    const h = harness();
+    const inputRoot = path.join(h.dir, '.ssh');
+    await Bun.write(path.join(inputRoot, 'photo.png'), PNG);
+    await expect(resolveInputPath('photo.png', { ...h.cfg, inputRoot })).rejects.toMatchObject({
+      code: ErrorCode.UNSAFE_PATH,
+    });
+  });
+
   test('refuses paths outside the root, through symlinks, and secrets inside it', async () => {
     const h = harness();
     writeFileSync(path.join(h.dir, '.env'), 'SECRET=1');
-    symlinkSync('/etc', path.join(h.dir, 'link'));
+    const outside = harness().dir;
+    writeFileSync(path.join(outside, 'hosts'), 'outside');
+    symlinkSync(outside, path.join(h.dir, 'link'), 'junction');
     for (const p of [
       '../outside.png',
       '/etc/hosts',

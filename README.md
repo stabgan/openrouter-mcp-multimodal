@@ -96,6 +96,8 @@ Failures return `{ isError: true, _meta: { code, … } }` with hints such as `re
 | `OPENROUTER_MAX_TOKENS`         | unset                          | Default chat completion token cap                      |
 | `OPENROUTER_LOG_LEVEL`          | `info`                         | `error`, `warn`, `info`, `debug`                       |
 
+For [encrypted inference](https://openrouter.ai/blog/announcements/tee-encrypted-inference/), use a chat model such as `z-ai/glm-5.3-flash:tee` or set `"provider": {"tee": true}`. OpenRouter sees the request before encrypting it for the provider's enclave. A catalog match only confirms the base model exists. The request can fail if no eligible endpoint is available.
+
 See [`.env.example`](./.env.example) for input/output caps, image quality, video polling, provider routing defaults and uvx overrides. Bun auto-loads `.env`, but only `OPENROUTER_API_KEY`, default model names and `OPENROUTER_LOG_LEVEL` may come from a dotenv file; sandbox roots, endpoint settings and limits are read only from the real process environment.
 
 ## Security
