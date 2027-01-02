@@ -1,0 +1,64 @@
+name: MCP Registry
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'stabgan/openrouter-mcp-multimodal' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Require the latest GitHub release and the expected namespace
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          test "$latest" = "v$(jq -er .version server.json)"
+          test "$latest" = "v$(jq -er .version package.json)"
+          test "$(jq -er .name server.json)" = "io.github.stabgan/openrouter-multimodal"
+
+      - name: Install verified MCP publisher
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/modelcontextprotocol/registry/releases/download/v1.8.69/mcp-publisher_linux_amd64.tar.gz -o publisher.tar.gz
+          echo "f750aaa8036cc1073286149f22e1d45a11bbc06b6854b64486d812d24e4217be  publisher.tar.gz" | sha256sum -c -
+          tar -xzf publisher.tar.gz mcp-publisher
+
+      - name: Validate and publish with GitHub OIDC
+        run: |
+          set -euo pipefail
+          publisher="$RUNNER_TEMP/mcp-publisher"
+          "$publisher" wait-for-npm --timeout 10m
+          "$publisher" validate
+          "$publisher" login github-oidc
+          "$publisher" publish --skip-existing
+
+      - name: Verify the public latest version
+        run: |
+          set -euo pipefail
+          expected=$(jq -er .version server.json)
+          url='https://registry.modelcontextprotocol.io/v0.1/servers/io.github.stabgan%2Fopenrouter-multimodal/versions/latest'
+          for attempt in {1..12}; do
+            if curl -fsS "$url" | jq -e --arg version "$expected" '.server.version == $version' >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Registry latest did not resolve to $expected"
+          exit 1

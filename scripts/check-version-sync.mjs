@@ -6,7 +6,7 @@ function read(relPath) {
   return readFileSync(new URL(relPath, import.meta.url), 'utf8');
 }
 
-const { version: pkgVersion } = JSON.parse(read('../package.json'));
+const { version: pkgVersion, mcpName } = JSON.parse(read('../package.json'));
 const versionTs = read('../src/version.ts');
 const serverJson = JSON.parse(read('../server.json'));
 const pyproject = read('../python/pyproject.toml');
@@ -25,6 +25,13 @@ if (!tsMatch) {
   errors.push('src/version.ts: could not parse VERSION');
 } else if (tsMatch[1] !== pkgVersion) {
   errors.push(`src/version.ts VERSION=${tsMatch[1]} (expected ${pkgVersion})`);
+}
+
+if (serverJson.name !== mcpName) {
+  errors.push('server.json name must match package.json mcpName');
+}
+if (!serverJson.description?.trim() || [...serverJson.description].length > 100) {
+  errors.push('server.json description must be 1-100 characters for the MCP Registry');
 }
 
 if (serverJson.version !== pkgVersion) {

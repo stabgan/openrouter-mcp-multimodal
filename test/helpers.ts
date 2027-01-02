@@ -93,7 +93,8 @@ export function harness(
   env: Record<string, string> = {},
   opts: { clock?: Clock; net?: NetOptions } = {},
 ): Harness {
-  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'or-mcp-')));
+  // Match fs.promises.realpath in the sandbox, including Windows 8.3 temp paths.
+  const dir = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), 'or-mcp-')));
   const cfg = loadConfig(
     {
       OPENROUTER_API_KEY: 'sk-or-v1-test',

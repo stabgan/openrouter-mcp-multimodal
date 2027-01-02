@@ -53,7 +53,7 @@ test('security: save_path cannot enter the state directory through a symlink', a
   const h = harness();
   const stateDir = path.join(h.dir, '.state');
   mkdirSync(stateDir, { recursive: true });
-  symlinkSync(stateDir, path.join(h.dir, 'link'));
+  symlinkSync(stateDir, path.join(h.dir, 'link'), 'junction');
   h.fake.on('POST /audio/speech', new Response(MP3, { headers: { 'content-type': 'audio/mpeg' } }));
 
   // Control: an ordinary save_path inside the output root is written.

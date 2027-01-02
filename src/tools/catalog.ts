@@ -28,6 +28,7 @@ const summary = (m: Model): Record<string, unknown> => ({
   id: m.id,
   name: m.name,
   context_length: m.context_length,
+  is_open_weight: m.is_open_weight,
   input: m.architecture?.input_modalities,
   output: m.architecture?.output_modalities,
   pricing: m.pricing,
@@ -53,6 +54,14 @@ export const searchModels = defineTool({
       .max(5)
       .optional()
       .describe('Output modalities the model must produce.'),
+    min_context_length: z.number().int().positive().max(100_000_000).optional(),
+    is_open_weight: z.boolean().optional(),
+    supported_parameters: z
+      .array(z.string().trim().min(1).max(100))
+      .min(1)
+      .max(32)
+      .optional()
+      .describe('Require all named model parameters, e.g. tools and structured_outputs.'),
     free: z.boolean().optional().describe('Only models with a ":free" variant.'),
     limit: z.number().int().min(1).max(50).default(10),
     offset: z.number().int().min(0).default(0),

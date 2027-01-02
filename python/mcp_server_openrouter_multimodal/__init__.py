@@ -2,6 +2,6 @@
 
 from mcp_server_openrouter_multimodal.launcher import NPM_PACKAGE, main
 
-__version__ = "6.1.1"
+__version__ = "6.2.0"
 
 __all__ = ["main", "NPM_PACKAGE", "__version__"]

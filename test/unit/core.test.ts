@@ -106,6 +106,56 @@ describe('client', () => {
 });
 
 describe('catalog', () => {
+  test('concurrent first lookups share the fresh disk cache without fetching', async () => {
+    const h = harness();
+    await Bun.write(
+      path.join(h.cfg.stateDir, 'catalog.json'),
+      JSON.stringify({
+        savedAt: Date.now(),
+        models: models.data,
+      }),
+    );
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () => h.call(validateModel, { model: 'openai/gpt-4o:tee' })),
+    );
+    expect(h.fake.requests).toHaveLength(0);
+    for (const res of results) expect(res.structuredContent?.valid).toBe(true);
+  });
+
+  test('prefers real TEE records and intersects capability filters before pagination', async () => {
+    const h = harness();
+    const variant = {
+      id: 'acme/m:tee',
+      context_length: 128000,
+      is_open_weight: true,
+      supported_parameters: ['tools', 'structured_outputs'],
+      pricing: { prompt: '0.01' },
+    };
+    h.fake.on(
+      'GET /models',
+      json({
+        data: [
+          { id: 'acme/m' },
+          variant,
+          { ...variant, id: 'b/y', context_length: 1000 },
+          { ...variant, id: 'c/y', supported_parameters: ['tools'] },
+          { ...variant, id: 'd/y', is_open_weight: false },
+        ],
+      }),
+    );
+    const info = await h.call(getModelInfo, { model: 'ACME/M:TEE:nitro' });
+    expect(info.structuredContent).toMatchObject(variant);
+    const res = await h.call(searchModels, {
+      min_context_length: 128000,
+      is_open_weight: true,
+      supported_parameters: variant.supported_parameters,
+      limit: 1,
+    });
+    expect(res.structuredContent).toMatchObject({ total: 1, models: [{ id: variant.id }] });
+    expect((await h.call(searchModels, { query: ':tee' })).structuredContent?.total).toBe(1);
+    expect(h.fake.count('GET /models')).toBe(1);
+  });
+
   test('object-prototype names are not models', async () => {
     const h = harness();
     h.fake.on('GET /models', json(models));
@@ -125,6 +175,7 @@ describe('catalog', () => {
   });
 
   test(':free is a catalog variant; routing suffixes are not', async () => {
+    expect(catalogId('a/b:batch:TEE:floor')).toBe('a/b:batch');
     expect(catalogId('meta/llama:free:nitro')).toBe('meta/llama:free');
     expect(catalogId('openai/gpt-4o:floor:online')).toBe('openai/gpt-4o');
     const h = harness();
@@ -148,10 +199,21 @@ describe('catalog', () => {
 });
 
 describe('sandbox and media', () => {
+  test('refuses media under a credential directory even when it is the input root', async () => {
+    const h = harness();
+    const inputRoot = path.join(h.dir, '.ssh');
+    await Bun.write(path.join(inputRoot, 'photo.png'), PNG);
+    await expect(resolveInputPath('photo.png', { ...h.cfg, inputRoot })).rejects.toMatchObject({
+      code: ErrorCode.UNSAFE_PATH,
+    });
+  });
+
   test('refuses paths outside the root, through symlinks, and secrets inside it', async () => {
     const h = harness();
     writeFileSync(path.join(h.dir, '.env'), 'SECRET=1');
-    symlinkSync('/etc', path.join(h.dir, 'link'));
+    const outside = harness().dir;
+    writeFileSync(path.join(outside, 'hosts'), 'outside');
+    symlinkSync(outside, path.join(h.dir, 'link'), 'junction');
     for (const p of [
       '../outside.png',
       '/etc/hosts',

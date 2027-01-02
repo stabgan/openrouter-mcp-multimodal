@@ -15,7 +15,7 @@ concurrency:
 
 env:
   # Newest Bun 1.x used for lint, docker and release-adjacent jobs. Bump deliberately.
-  BUN_LATEST: '1.4.5'
+  BUN_LATEST: '1.5.0'
 
 jobs:
   checks:
@@ -58,7 +58,7 @@ jobs:
       fail-fast: false
       matrix:
         # Latest 1.x and minimum supported (Bun.Image arrived in the 1.4 line).
-        bun-version: ['1.4.5', '1.4.0']
+        bun-version: ['1.5.0', '1.4.0']
     steps:
       - uses: actions/checkout@v7
 
@@ -70,6 +70,19 @@ jobs:
           bun --version
           bun install --frozen-lockfile
           bun run test
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_LATEST }}
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run test
+      - run: python -m unittest discover -s tests
+        working-directory: python
 
   # One macOS job: the server runs on developer laptops.
   test-macos:

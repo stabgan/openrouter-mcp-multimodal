@@ -40,6 +40,48 @@ async function settled(h: Harness, jobId: string): Promise<CallToolResult> {
 }
 
 describe('chat_completion request', () => {
+  test('forwards prompt caching, service tier and search limits on sync and async chat', async () => {
+    const h = harness();
+    const controls = {
+      service_tier: 'flex',
+      parallel_tool_calls: false,
+      prompt_cache_key: 'unit-test',
+      prompt_cache_options: { mode: 'explicit', ttl: '30m' },
+    };
+    const web_search = { engine: 'exa', max_uses: 2, max_total_results: 4, max_characters: 800 };
+    h.fake.on(route, reply({ content: 'ok' }));
+    for (const tool of [chatCompletion, startChatCompletion]) {
+      const res = await h.call(tool, { ...hi, ...controls, web_search });
+      if (tool === startChatCompletion) await settled(h, String(res.structuredContent?.job_id));
+      expect(h.fake.last(route).body).toMatchObject({
+        ...controls,
+        tools: [{ type: 'openrouter:web_search', parameters: web_search }],
+      });
+      expect(h.fake.last(route).headers['x-openrouter-cache']).toBeUndefined();
+    }
+    expect(h.fake.count(route)).toBe(2);
+    const cache_control = { type: 'ephemeral', ttl: '5m' };
+    await h.call(chatCompletion, { ...hi, cache_control });
+    expect(h.fake.last(route).body).toMatchObject({ cache_control });
+  });
+
+  test('validates TEE routing and preserves routing suffixes upstream', async () => {
+    const h = harness();
+    const invalid = await h.call(chatCompletion, { ...hi, provider: { tee: 'false' } });
+    expect(codeOf(invalid)).toBe(ErrorCode.INVALID_INPUT);
+    expect(h.fake.requests).toHaveLength(0);
+    h.fake.on(route, reply({ content: 'ok' }));
+    await h.call(chatCompletion, {
+      ...hi,
+      model: 'acme/m1:tee',
+      provider: { tee: true, zdr: true },
+    });
+    expect(h.fake.last(route).body).toMatchObject({
+      model: 'acme/m1:tee',
+      provider: { tee: true, zdr: true },
+    });
+  });
+
   test('sends current field names and defaults for a typical call', async () => {
     const h = harness({ OPENROUTER_PROVIDER_SORT: 'price' });
     h.fake.on(route, reply({ content: 'hello' }));
@@ -156,6 +198,11 @@ describe('chat_completion input caps', () => {
       { messages: [{ role: 'god', content: 'a' }] },
       { ...hi, temperature: 3 },
       { ...hi, web_search: { max_results: 0 } },
+      { ...hi, web_search: { max_uses: 0 } },
+      { ...hi, web_search: { max_total_results: -1 } },
+      { ...hi, prompt_cache_options: { ttl: 'forever' } },
+      { ...hi, cache_control: { type: 'permanent' } },
+      { ...hi, service_tier: 'unknown' },
     ];
     for (const args of cases) {
       expect(codeOf(await h.call(chatCompletion, args))).toBe(ErrorCode.INVALID_INPUT);

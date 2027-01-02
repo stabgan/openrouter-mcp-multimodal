@@ -1,18 +1,18 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.stabgan/openrouter-multimodal",
-  "description": "Lean MCP server on Bun for OpenRouter: 19 sandboxed tools for chat, vision, audio, video, speech, embeddings, rerank and decisions. ~17 ms startup, no runtime dependencies.",
+  "description": "19 OpenRouter tools for chat, images, audio, video, embeddings, reranking and decisions on Bun.",
   "repository": {
     "url": "https://github.com/stabgan/openrouter-mcp-multimodal",
     "source": "github"
   },
-  "version": "6.1.1",
+  "version": "6.2.0",
   "packages": [
     {
       "registryType": "npm",
       "runtimeHint": "bunx",
       "identifier": "@stabgan/openrouter-mcp-multimodal",
-      "version": "6.1.1",
+      "version": "6.2.0",
       "transport": {
         "type": "stdio"
       },
@@ -196,7 +196,7 @@
     },
     {
       "registryType": "oci",
-      "identifier": "docker.io/stabgan/openrouter-mcp-multimodal:6.1.1",
+      "identifier": "docker.io/stabgan/openrouter-mcp-multimodal:6.2.0",
       "transport": {
         "type": "stdio"
       },
@@ -333,7 +333,7 @@
       "registryType": "pypi",
       "runtimeHint": "uvx",
       "identifier": "mcp-server-openrouter-multimodal",
-      "version": "6.1.1",
+      "version": "6.2.0",
       "transport": {
         "type": "stdio"
       },

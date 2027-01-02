@@ -8,6 +8,7 @@ export interface Model {
   name?: string;
   description?: string;
   context_length?: number;
+  is_open_weight?: boolean;
   architecture?: { input_modalities?: string[]; output_modalities?: string[] };
   pricing?: Record<string, unknown>;
   supported_parameters?: string[];
@@ -21,13 +22,16 @@ export interface ModelQuery {
   input?: string[];
   output?: string[];
   free?: boolean;
+  min_context_length?: number;
+  supported_parameters?: string[];
+  is_open_weight?: boolean;
 }
 
 /**
  * Suffixes that change routing, not which catalog entry is used. `:free` and
  * `:batch` are separate catalog entries with their own pricing, so they stay.
  */
-const ROUTING_SUFFIX = /:(nitro|floor|exacto|online)$/i;
+const ROUTING_SUFFIX = /:(nitro|floor|exacto|online|tee)$/i;
 
 /** Drop every trailing routing suffix: `a/b:free:nitro` → `a/b:free`. */
 export function catalogId(id: string): string {
@@ -53,7 +57,7 @@ export class Catalog {
   private loadedAt = 0;
   private retryAt = 0;
   private inflight: Promise<void> | null = null;
-  private fileChecked = false;
+  private fileLoad?: Promise<void>;
   /** True when an older copy is being served while a refresh runs or after one failed. */
   stale = false;
 
@@ -77,8 +81,6 @@ export class Catalog {
   }
 
   private async loadFile(): Promise<void> {
-    if (this.fileChecked) return;
-    this.fileChecked = true;
     if (!this.cachePath) return;
     try {
       const file = Bun.file(this.cachePath);
@@ -154,7 +156,7 @@ export class Catalog {
 
   /** Make sure a usable copy is loaded. Concurrent callers share one refresh. */
   async ensure(): Promise<void> {
-    await this.loadFile();
+    await (this.fileLoad ??= this.loadFile());
     const now = this.now();
     if (this.loadedAt && now - this.loadedAt < this.ttlMs) return;
     if (this.loadedAt) {
@@ -174,14 +176,23 @@ export class Catalog {
     return this.get(id)?.architecture?.output_modalities;
   }
 
-  /** Exact, then case-insensitive, lookup with routing suffixes removed. */
+  /** Prefer a priced variant, stripping routing suffixes one at a time only on a miss. */
   get(id: string): Model | undefined {
-    return this.byId.get(catalogId(id).toLowerCase());
+    let key = id.trim().toLowerCase();
+    while (true) {
+      const record = this.byId.get(key);
+      if (record || !ROUTING_SUFFIX.test(key)) return record;
+      key = key.replace(ROUTING_SUFFIX, '');
+    }
   }
 
   search(q: ModelQuery, offset = 0, limit = 10): { total: number; models: Model[] } {
     const text = q.query?.trim().toLowerCase();
-    const terms = text ? [text, catalogId(text)] : [];
+    const terms = text ? [text] : [];
+    if (text && !this.byId.has(text)) {
+      const base = catalogId(text);
+      if (base && base !== text) terms.push(base);
+    }
     const provider = q.provider?.trim().toLowerCase().replace(/\/+$/, '');
     const matches = this.sorted.filter((m) => {
       const id = m.id.toLowerCase();
@@ -189,6 +200,9 @@ export class Catalog {
         return false;
       if (provider && !id.startsWith(`${provider}/`)) return false;
       if (q.free && !id.endsWith(':free')) return false;
+      if (q.min_context_length && (m.context_length ?? 0) < q.min_context_length) return false;
+      if (q.is_open_weight !== undefined && m.is_open_weight !== q.is_open_weight) return false;
+      if (q.supported_parameters?.some((p) => !m.supported_parameters?.includes(p))) return false;
       const inputs = m.architecture?.input_modalities ?? [];
       const outputs = m.architecture?.output_modalities ?? [];
       return (
