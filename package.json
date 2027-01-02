@@ -12,7 +12,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "rm -rf dist && bun scripts/generate-tool-list.ts && bun build src/main.ts --target=bun --minify-syntax --splitting --outdir dist --entry-naming index.js && chmod +x dist/index.js",
+    "build": "rm -rf dist && bun scripts/generate-tool-list.ts && bun build src/main.ts --target=bun --minify-syntax --splitting --outdir dist --entry-naming index.js && bun -e \"require('node:fs').chmodSync('dist/index.js', 0o755)\"",
     "prepublishOnly": "bun run build",
     "start": "bun src/main.ts",
     "typecheck": "tsc --noEmit",

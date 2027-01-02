@@ -47,6 +47,16 @@ class CallerDirTests(unittest.TestCase):
 
 
 class MainTests(unittest.TestCase):
+    def test_windows_bunx_dispatch(self):
+        with mock.patch.object(launcher.os, "name", "nt"), mock.patch.object(
+            launcher.shutil, "which", return_value=r"C:\Tools\bunx.EXE"
+        ), mock.patch.object(launcher, "_npm_spec", return_value="pkg@1"), mock.patch.object(
+            launcher.subprocess, "call", return_value=0
+        ) as call:
+            with self.assertRaises(SystemExit):
+                launcher.main()
+        self.assertEqual(call.call_args.args[0], [r"C:\Tools\bunx.exe", "pkg@1"])
+
     def test_missing_bunx_exits_with_hint(self):
         with mock.patch.object(launcher.shutil, "which", return_value=None), mock.patch(
             "sys.stderr"

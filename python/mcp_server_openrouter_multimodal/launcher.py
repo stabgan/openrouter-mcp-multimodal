@@ -75,6 +75,11 @@ def main() -> None:
         )
         raise SystemExit(1)
 
+    # Windows PATHEXT can produce bunx.EXE. Bun 1.4 dispatches by the
+    # case-sensitive executable name and otherwise runs the package as a script.
+    if os.name == "nt" and bunx.lower().endswith(".exe"):
+        bunx = bunx[:-4] + ".exe"
+
     # Run bunx from the system temp dir so package install/cache side effects stay out of the user's cwd.
     rc = subprocess.call(
         [bunx, *_bunx_args(_npm_spec())],

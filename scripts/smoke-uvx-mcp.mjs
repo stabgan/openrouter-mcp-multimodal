@@ -85,10 +85,27 @@ proc.stdout.on('data', (chunk) => {
   }
 });
 
+let stopped = false;
+function stopPending(reason) {
+  stopped = true;
+  for (const { resolve } of pending.values()) resolve({ error: reason });
+  pending.clear();
+}
+proc.once('error', (err) => stopPending(err.message));
+proc.once('close', (code) => stopPending(`uvx exited with code ${code}`));
+
 function rpc(method, params) {
+  if (stopped) return Promise.reject(new Error('uvx is no longer running'));
   const id = nextId++;
-  return new Promise((resolve) => {
-    pending.set(id, { resolve });
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(method + ' timed out'));
+    }, 30_000);
+    pending.set(id, { resolve: (message) => {
+      clearTimeout(timer);
+      resolve(message);
+    } });
     proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
   });
 }
@@ -103,16 +120,15 @@ function check(name, cond, detail) {
 }
 
 try {
-  const init = await Promise.race([
-    rpc('initialize', {
-      protocolVersion: '2025-03-26',
-      capabilities: {},
-      clientInfo: { name: 'uvx-smoke', version: '1.0' },
-    }),
-    delay(30_000).then(() => ({ error: 'init timeout' })),
-  ]);
+  const init = await rpc('initialize', {
+    protocolVersion: '2025-03-26',
+    capabilities: {},
+    clientInfo: { name: 'uvx-smoke', version: '1.0' },
+  });
   check('initialize', !init.error && init.result?.serverInfo?.version === PKG_VERSION,
     `got ${JSON.stringify(init.result?.serverInfo ?? init.error)}`);
+
+  if (init.error) throw new Error(JSON.stringify(init.error));
 
   const list = await rpc('tools/list', {});
   const names = list.result?.tools?.map((t) => t.name) ?? [];
