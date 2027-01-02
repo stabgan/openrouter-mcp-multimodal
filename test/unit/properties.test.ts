@@ -73,7 +73,7 @@ describe('property: path sandbox', () => {
   test('random paths either fail or stay inside the root without secrets', async () => {
     const h = harness();
     writeFileSync(path.join(h.dir, '.env'), 'TOKEN=secret');
-    symlinkSync('/etc', path.join(h.dir, 'link'));
+    symlinkSync(harness().dir, path.join(h.dir, 'link'), 'junction');
     mkdirSync(path.join(h.dir, '.git'));
     mkdirSync(path.join(h.dir, '.state'), { recursive: true });
     const rand = random(0x51a7d0);
